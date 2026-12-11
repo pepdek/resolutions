@@ -1,25 +1,68 @@
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import { ArrowRight, Check, Copy, Heart, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { Link } from "wouter";
+import SiteHeader from "@/components/SiteHeader";
+import ResolutionCard, { type ResolutionSummary } from "@/components/ResolutionCard";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
+const exampleResolution: ResolutionSummary = {
+  slug: "example",
+  creatorName: "Maya",
+  title: "Make space for a calmer morning",
+  description: "A small promise to myself, made easier to keep with people I love nearby.",
+  minimumBehavior: "10 quiet minutes before my phone",
+  frequency: "5 mornings a week",
+  startDate: "2026-01-05",
+  endDate: "2026-03-29",
+  cadence: "weekly",
+  status: "active",
+};
+
+const steps = [
+  { number: "01", icon: Sparkles, title: "Name the thing", body: "Turn a hope into a clear, measurable resolution that still feels like you." },
+  { number: "02", icon: Copy, title: "Send the link", body: "Invite the people who know your good intentions—and your hard days." },
+  { number: "03", icon: MessageCircle, title: "Keep showing up", body: "Get notes, make a weekly check-in, and restart without the drama." },
+];
+
 export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
-
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen overflow-hidden bg-paper text-ink">
+      <SiteHeader />
       <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+        <section className="relative mx-auto grid max-w-7xl items-center gap-14 px-5 pb-20 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-20 lg:px-10 lg:pb-32 lg:pt-24">
+          <div className="absolute -left-40 top-12 size-[420px] rounded-full bg-butter/55 blur-3xl" aria-hidden="true" />
+          <div className="relative z-10 max-w-xl">
+            <p className="eyebrow text-indigo">A little more together</p>
+            <h1 className="mt-6 max-w-[11ch] text-[clamp(3.4rem,8vw,6.6rem)] font-extrabold leading-[0.91] tracking-[-0.08em] text-ink">Make a resolution your friends can help you keep.</h1>
+            <p className="mt-7 max-w-[30rem] text-lg leading-8 text-ink/65 sm:text-xl">A warm, simple place to choose one thing, invite your people, and keep going when the first spark wears off.</p>
+            <div className="mt-9 flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              <Link href="/create" className="button-primary"><span>Create my resolution</span><ArrowRight size={18} /></Link>
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-ink/50"><ShieldCheck size={16} className="text-indigo" /> Free to start · no account needed</span>
+            </div>
+            <div className="mt-10 flex items-center gap-3 text-sm text-ink/55"><div className="flex -space-x-2"><span className="avatar bg-[#F2B3A5]">A</span><span className="avatar bg-[#B7D8C1]">J</span><span className="avatar bg-[#C8C2F7]">S</span><span className="avatar bg-[#F3D98C]">+</span></div><span>Made for real friends, in any time zone.</span></div>
+          </div>
+          <div className="relative z-10 lg:pl-8">
+            <div className="absolute -right-12 -top-10 hidden rounded-full border border-indigo/20 bg-white/60 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-indigo shadow-sm sm:block">A resolution, not a performance</div>
+            <div className="relative rotate-[1.5deg] rounded-[34px] bg-lavender/70 p-3 shadow-[0_35px_90px_rgba(108,99,255,0.14)] sm:p-5">
+              <ResolutionCard resolution={exampleResolution} messageCount={3} compact />
+              <div className="absolute -bottom-7 -left-5 flex max-w-[230px] -rotate-[4deg] items-start gap-3 rounded-2xl border border-ink/8 bg-butter px-4 py-3 shadow-lg sm:-left-10"><Heart size={17} className="mt-0.5 shrink-0 text-ink" fill="currentColor" /><p className="text-sm font-bold leading-5 text-ink">“You’ve got this. I know your mornings.”</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-y border-ink/8 bg-white/45">
+          <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10 lg:py-24">
+            <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-24">
+              <div><p className="eyebrow text-ink/45">The whole loop</p><h2 className="mt-4 max-w-[10ch] text-4xl font-extrabold leading-[0.98] tracking-[-0.06em] sm:text-5xl">Small enough to actually use.</h2></div>
+              <div className="grid gap-4 sm:grid-cols-3">{steps.map(step => <div key={step.number} className="rounded-3xl border border-ink/8 bg-white p-6 shadow-sm"><div className="flex items-center justify-between"><span className="eyebrow text-indigo">{step.number}</span><step.icon size={19} className="text-indigo" /></div><h3 className="mt-12 text-xl font-bold tracking-[-0.035em]">{step.title}</h3><p className="mt-3 text-sm leading-6 text-ink/58">{step.body}</p></div>)}</div>
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-20 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:px-10 lg:py-28">
+          <div><p className="eyebrow text-indigo">No perfect streak required</p><h2 className="mt-4 max-w-[13ch] text-4xl font-extrabold leading-[0.98] tracking-[-0.06em] sm:text-6xl">Your people are part of the plan.</h2></div>
+          <div className="max-w-sm pb-1"><p className="text-lg leading-8 text-ink/60">Friends can send an encouragement, make a prediction, or leave a note for the day you want to quit. No sign-up wall. Just a better kind of accountability.</p><Link href="/about" className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-indigo hover:underline">See how it works <ArrowRight size={16} /></Link></div>
+        </section>
       </main>
+      <footer className="border-t border-ink/8 px-5 py-8 text-sm text-ink/45 sm:px-8 lg:px-10"><div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><span>© 2026 Resolutions With Friends</span><div className="flex gap-4"><Link href="/privacy" className="hover:text-ink">Privacy</Link><Link href="/terms" className="hover:text-ink">Terms</Link><Link href="/contact" className="hover:text-ink">Contact</Link></div></div></footer>
     </div>
   );
 }
