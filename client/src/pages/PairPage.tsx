@@ -1,0 +1,30 @@
+import { ArrowLeft, ArrowRight, Check, Copy, Heart, Loader2, MessageCircle, Sparkles } from "lucide-react";
+import { Link, useRoute } from "wouter";
+import SiteHeader from "@/components/SiteHeader";
+import { trpc } from "@/lib/trpc";
+
+function PairCard({ kind, title, behavior, frequency, description }: { kind: "original" | "adapted"; title: string; behavior: string; frequency: string; description: string | null }) {
+  const isAdapted = kind === "adapted";
+  return <article className={`relative overflow-hidden rounded-[28px] border p-6 shadow-sm sm:p-8 ${isAdapted ? "border-indigo/25 bg-lavender" : "border-ink/10 bg-white"}`}>
+    <div className={`absolute inset-y-0 left-0 w-1.5 ${isAdapted ? "bg-indigo" : "bg-ink/15"}`} />
+    <div className="flex items-start justify-between gap-4"><p className={`eyebrow ${isAdapted ? "text-indigo" : "text-ink/45"}`}>{isAdapted ? "The adapted move" : "The original shape"}</p>{isAdapted ? <Sparkles size={19} className="text-indigo" /> : <Copy size={19} className="text-ink/25" />}</div>
+    <h2 className="mt-8 max-w-[15ch] text-3xl font-extrabold leading-[0.98] tracking-[-0.055em] text-ink">{title}</h2>
+    <p className="mt-5 text-base font-semibold leading-7 text-ink/75">{behavior}</p>
+    <div className="mt-6 border-t border-ink/10 pt-4"><p className="text-xs font-bold uppercase tracking-[0.14em] text-ink/45">{frequency}</p>{description && <p className="mt-3 text-sm leading-6 text-ink/55">{description.replace("Starter example — a transparent seed record, not a testimonial. ", "")}</p>}</div>
+  </article>;
+}
+
+export default function PairPage() {
+  const [, params] = useRoute("/pair/:sourceSlug/:targetSlug");
+  const sourceSlug = params?.sourceSlug ?? "";
+  const targetSlug = params?.targetSlug ?? "";
+  const sourceQuery = trpc.resolutions.bySlug.useQuery({ slug: sourceSlug }, { enabled: Boolean(sourceSlug) });
+  const targetQuery = trpc.resolutions.bySlug.useQuery({ slug: targetSlug }, { enabled: Boolean(targetSlug) });
+
+  if (sourceQuery.isLoading || targetQuery.isLoading) return <div className="flex min-h-screen items-center justify-center bg-paper text-indigo"><Loader2 size={28} className="animate-spin" /></div>;
+  const source = sourceQuery.data?.resolution;
+  const target = targetQuery.data?.resolution;
+  if (!source || !target) return <div className="min-h-screen bg-paper text-ink"><SiteHeader /><main className="mx-auto max-w-xl px-5 py-24 text-center"><p className="text-lg font-semibold">This pair story is no longer available.</p><Link href="/" className="button-primary mt-6">Back home <ArrowRight size={17} /></Link></main></div>;
+
+  return <div className="min-h-screen bg-paper text-ink"><SiteHeader /><main className="mx-auto max-w-6xl px-5 pb-24 pt-8 sm:px-8 lg:px-10 lg:pt-14"><Link href="/#momentum" className="inline-flex items-center gap-2 text-sm font-bold text-ink/50 hover:text-ink"><ArrowLeft size={16} /> Back to momentum</Link><section className="mt-12 max-w-3xl"><p className="eyebrow text-indigo">A resolution in motion</p><h1 className="mt-4 max-w-[12ch] text-5xl font-extrabold leading-[0.94] tracking-[-0.075em] sm:text-7xl">Same intention. A more personal move.</h1><p className="mt-6 max-w-2xl text-lg leading-8 text-ink/60">Someone started with one shape, then made it fit their actual life. That is the social loop: not copying a person, copying the courage to begin.</p></section><section className="mt-12 grid gap-4 lg:grid-cols-[1fr_auto_1fr] lg:items-center"><PairCard kind="original" title={source.title} behavior={source.minimumBehavior} frequency={source.frequency} description={source.description} /><div className="mx-auto flex size-14 rotate-90 items-center justify-center rounded-full border border-indigo/20 bg-white text-indigo shadow-sm lg:rotate-0"><ArrowRight size={21} /></div><PairCard kind="adapted" title={target.title} behavior={target.minimumBehavior} frequency={target.frequency} description={target.description} /></section><section className="mt-10 grid gap-4 lg:grid-cols-[1fr_0.8fr]"><div className="rounded-[28px] bg-ink p-7 text-paper sm:p-9"><div className="flex items-start justify-between gap-4"><div><p className="eyebrow text-[#BDB7FF]">Your next move</p><h2 className="mt-3 max-w-[13ch] text-3xl font-extrabold leading-[0.98] tracking-[-0.055em]">Make the adapted version yours.</h2></div><Heart size={22} className="text-[#BDB7FF]" fill="currentColor" /></div><p className="mt-5 max-w-lg text-sm leading-6 text-paper/60">Keep the useful shape, change the details, and invite your own people into it.</p><div className="mt-7 flex flex-col gap-3 sm:flex-row"><Link href={`/create?source=${target.slug}`} className="button-primary justify-center bg-butter text-ink hover:bg-[#f9e9a0]">Make this mine <ArrowRight size={17} /></Link><Link href={`/r/${target.slug}`} className="button-secondary justify-center border-white/20 bg-white/8 text-paper hover:bg-white/15">View adapted resolution</Link></div></div><div className="rounded-[28px] border border-ink/8 bg-white/70 p-7 sm:p-9"><p className="eyebrow text-indigo">Why this works</p><ul className="mt-5 space-y-4 text-sm leading-6 text-ink/65"><li className="flex gap-3"><span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-lavender text-indigo"><Check size={13} /></span><span>One small move is easier to borrow than a whole identity.</span></li><li className="flex gap-3"><span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-lavender text-indigo"><MessageCircle size={13} /></span><span>Friends can respond with a note, not a performance review.</span></li><li className="flex gap-3"><span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full bg-lavender text-indigo"><Sparkles size={13} /></span><span>The remix makes the next resolution feel personal.</span></li></ul></div></section><p className="mt-6 text-center text-xs leading-5 text-ink/35">Starter preview pair · not a real testimonial or live traction claim.</p></main></div>;
+}

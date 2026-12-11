@@ -6,6 +6,7 @@
     {"path":"/r/:slug/message","title":"Leave a message"},
     {"path":"/r/:slug/thanks","title":"Message sent"},
     {"path":"/r/:slug/report","title":"Report an issue"},
+    {"path":"/pair/:sourceSlug/:targetSlug","title":"Resolution pair"},
     {"path":"/recover","title":"Recover a resolution"},
     {"path":"/about","title":"About Resolutions With Friends"},
     {"path":"/privacy","title":"Privacy"},

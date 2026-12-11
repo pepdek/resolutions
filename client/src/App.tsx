@@ -9,6 +9,7 @@ import CreateResolution from "./pages/CreateResolution";
 import ResolutionPage from "./pages/ResolutionPage";
 import MessagePage, { ThanksPage } from "./pages/MessagePage";
 import ReportPage from "./pages/ReportPage";
+import PairPage from "./pages/PairPage";
 import { AboutPage, ContactPage, PrivacyPage, RecoverPage, TermsPage } from "./pages/InfoPages";
 
 function Router() {
@@ -18,6 +19,7 @@ function Router() {
     <Route path="/r/:slug/message" component={MessagePage} />
     <Route path="/r/:slug/thanks" component={ThanksPage} />
     <Route path="/r/:slug/report" component={ReportPage} />
+    <Route path="/pair/:sourceSlug/:targetSlug" component={PairPage} />
     <Route path="/r/:slug" component={ResolutionPage} />
     <Route path="/recover" component={RecoverPage} />
     <Route path="/about" component={AboutPage} />

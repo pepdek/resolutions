@@ -24,10 +24,10 @@ const steps = [
 ];
 
 const pairedPreview = [
-  ["Make mornings less frantic", "Phone-free until I have shoes on"],
-  ["Read ten pages before bed", "Two pages still count"],
-  ["Walk after lunch", "Walk while the coffee cools"],
-  ["Call home on Sundays", "Voice note home"],
+  { sourceSlug: "seed50-01", targetSlug: "seed50-25", source: "Make mornings less frantic", target: "Phone-free until I have shoes on" },
+  { sourceSlug: "seed50-02", targetSlug: "seed50-27", source: "Read ten pages before bed", target: "Two pages still count" },
+  { sourceSlug: "seed50-03", targetSlug: "seed50-28", source: "Walk after lunch", target: "Walk while the coffee cools" },
+  { sourceSlug: "seed50-04", targetSlug: "seed50-29", source: "Call home on Sundays", target: "Voice note home" },
 ];
 
 export default function Home() {
@@ -77,9 +77,9 @@ export default function Home() {
                   <div className="rounded-3xl border border-white/10 bg-white/8 p-5"><p className="eyebrow text-paper/45">Already remixed</p><p className="mt-5 text-4xl font-extrabold tracking-[-0.06em]">{current.adaptedResolutions}</p><p className="mt-1 text-sm text-paper/55">adapted examples</p></div>
                   <div className="rounded-3xl border border-[#BDB7FF]/30 bg-[#BDB7FF]/15 p-5"><p className="eyebrow text-[#BDB7FF]">Modeled preview</p><p className="mt-5 text-4xl font-extrabold tracking-[-0.06em]">{modeledPairs}+</p><p className="mt-1 text-sm text-paper/55">paired resolutions</p></div>
                 </div>
-                <div className="mt-4 rounded-[28px] border border-white/10 bg-white/5 p-6 sm:p-7">
+                <div id="momentum" className="mt-4 rounded-[28px] border border-white/10 bg-white/5 p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-6"><div><p className="eyebrow text-[#BDB7FF]">A friend’s next move</p><h3 className="mt-3 text-2xl font-extrabold tracking-[-0.045em]">Copy the shape. Make it yours.</h3></div><Users size={22} className="text-[#BDB7FF]" /></div>
-                  <div className="mt-6 space-y-2">{pairedPreview.map(([source, adapted], index) => <div key={source} className="flex flex-col gap-2 rounded-2xl bg-white/8 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="font-semibold text-paper/65">{source}</span><span className="hidden text-[#BDB7FF] sm:inline">→</span><span className="font-bold text-paper">{adapted}</span><span className="text-[10px] font-bold uppercase tracking-[0.14em] text-paper/35">adapt {index + 1}</span></div>)}</div>
+                  <div className="mt-6 space-y-2">{pairedPreview.map((pair, index) => <Link href={`/pair/${pair.sourceSlug}/${pair.targetSlug}`} key={pair.sourceSlug} className="group flex flex-col gap-2 rounded-2xl bg-white/8 px-4 py-3 text-sm transition hover:-translate-y-0.5 hover:bg-white/15 sm:flex-row sm:items-center sm:justify-between"><span className="font-semibold text-paper/65">{pair.source}</span><span className="hidden text-[#BDB7FF] sm:inline">→</span><span className="font-bold text-paper">{pair.target}</span><span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.14em] text-paper/35 group-hover:text-[#BDB7FF]">adapt {index + 1} <ArrowRight size={12} /></span></Link>)}</div>
                   <p className="mt-5 text-xs leading-5 text-paper/40">Preview model: {modeledTurns} friend turns across {modeledPairs} paired resolutions. The live demo totals above come from the seeded database; the model is for layout and loop testing only.</p>
                 </div>
               </div>
