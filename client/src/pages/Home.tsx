@@ -1,7 +1,8 @@
-import { ArrowRight, Check, Copy, Heart, MessageCircle, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Copy, Heart, MessageCircle, ShieldCheck, Sparkles, TrendingUp, Users } from "lucide-react";
 import { Link } from "wouter";
 import SiteHeader from "@/components/SiteHeader";
 import ResolutionCard, { type ResolutionSummary } from "@/components/ResolutionCard";
+import { trpc } from "@/lib/trpc";
 
 const exampleResolution: ResolutionSummary = {
   slug: "example",
@@ -22,7 +23,19 @@ const steps = [
   { number: "03", icon: MessageCircle, title: "Keep showing up", body: "Get notes, make a weekly check-in, and restart without the drama." },
 ];
 
+const pairedPreview = [
+  ["Make mornings less frantic", "Phone-free until I have shoes on"],
+  ["Read ten pages before bed", "Two pages still count"],
+  ["Walk after lunch", "Walk while the coffee cools"],
+  ["Call home on Sundays", "Voice note home"],
+];
+
 export default function Home() {
+  const momentum = trpc.momentum.preview.useQuery();
+  const current = momentum.data?.current ?? { starterResolutions: 50, adaptedResolutions: 26, seedEvents: 76 };
+  const modeledPairs = momentum.data?.modeledPairedResolutions ?? 96;
+  const modeledTurns = momentum.data?.modeledFriendTurns ?? 184;
+
   return (
     <div className="min-h-screen overflow-hidden bg-paper text-ink">
       <SiteHeader />
@@ -44,6 +57,32 @@ export default function Home() {
             <div className="relative rotate-[1.5deg] rounded-[34px] bg-lavender/70 p-3 shadow-[0_35px_90px_rgba(108,99,255,0.14)] sm:p-5">
               <ResolutionCard resolution={exampleResolution} messageCount={3} compact />
               <div className="absolute -bottom-7 -left-5 flex max-w-[230px] -rotate-[4deg] items-start gap-3 rounded-2xl border border-ink/8 bg-butter px-4 py-3 shadow-lg sm:-left-10"><Heart size={17} className="mt-0.5 shrink-0 text-ink" fill="currentColor" /><p className="text-sm font-bold leading-5 text-ink">“You’ve got this. I know your mornings.”</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative overflow-hidden bg-ink text-paper">
+          <div className="absolute -right-40 top-10 size-[420px] rounded-full bg-indigo/35 blur-3xl" aria-hidden="true" />
+          <div className="relative mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-10 lg:py-24">
+            <div className="grid gap-12 lg:grid-cols-[0.86fr_1.14fr] lg:items-start lg:gap-20">
+              <div>
+                <p className="eyebrow text-[#BDB7FF]">Social momentum · preview mode</p>
+                <h2 className="mt-5 max-w-[11ch] text-4xl font-extrabold leading-[0.96] tracking-[-0.065em] sm:text-6xl">One resolution can start a chain.</h2>
+                <p className="mt-6 max-w-md text-lg leading-8 text-paper/60">The first demo records show the shape of the loop today. The paired strip models what the homepage could feel like once real friends start remixing each other.</p>
+                <div className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-4 py-2 text-xs font-bold text-paper/70"><TrendingUp size={15} className="text-[#BDB7FF]" /> Demo data is labeled, not live traction</div>
+              </div>
+              <div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-3xl border border-white/10 bg-white/8 p-5"><p className="eyebrow text-paper/45">In the demo</p><p className="mt-5 text-4xl font-extrabold tracking-[-0.06em]">{current.starterResolutions}</p><p className="mt-1 text-sm text-paper/55">starter resolutions</p></div>
+                  <div className="rounded-3xl border border-white/10 bg-white/8 p-5"><p className="eyebrow text-paper/45">Already remixed</p><p className="mt-5 text-4xl font-extrabold tracking-[-0.06em]">{current.adaptedResolutions}</p><p className="mt-1 text-sm text-paper/55">adapted examples</p></div>
+                  <div className="rounded-3xl border border-[#BDB7FF]/30 bg-[#BDB7FF]/15 p-5"><p className="eyebrow text-[#BDB7FF]">Modeled preview</p><p className="mt-5 text-4xl font-extrabold tracking-[-0.06em]">{modeledPairs}+</p><p className="mt-1 text-sm text-paper/55">paired resolutions</p></div>
+                </div>
+                <div className="mt-4 rounded-[28px] border border-white/10 bg-white/5 p-6 sm:p-7">
+                  <div className="flex items-start justify-between gap-6"><div><p className="eyebrow text-[#BDB7FF]">A friend’s next move</p><h3 className="mt-3 text-2xl font-extrabold tracking-[-0.045em]">Copy the shape. Make it yours.</h3></div><Users size={22} className="text-[#BDB7FF]" /></div>
+                  <div className="mt-6 space-y-2">{pairedPreview.map(([source, adapted], index) => <div key={source} className="flex flex-col gap-2 rounded-2xl bg-white/8 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="font-semibold text-paper/65">{source}</span><span className="hidden text-[#BDB7FF] sm:inline">→</span><span className="font-bold text-paper">{adapted}</span><span className="text-[10px] font-bold uppercase tracking-[0.14em] text-paper/35">adapt {index + 1}</span></div>)}</div>
+                  <p className="mt-5 text-xs leading-5 text-paper/40">Preview model: {modeledTurns} friend turns across {modeledPairs} paired resolutions. The live demo totals above come from the seeded database; the model is for layout and loop testing only.</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>

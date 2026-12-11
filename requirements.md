@@ -33,6 +33,8 @@ For preview and product-shaping, a transparent starter cohort may be seeded as l
 
 The friend thank-you flow should offer “Make my resolution,” “Copy this resolution,” or “Adapt this resolution” after a contribution. Any copied resolution must be a new resolution object and must not reveal the original private messages.
 
+The homepage may show an aggregate social-momentum block. Live totals must come from persisted records, while modeled paired-resolution numbers must be visually labeled as preview data and must never be presented as real traction.
+
 ## Monetization requirements
 
 The first paid products are optional one-time upgrades:

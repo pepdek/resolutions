@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, count, desc, eq, isNull, like } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import {
@@ -104,6 +104,23 @@ export async function getUserByOpenId(openId: string) {
   if (!db) return undefined;
   const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
   return result[0];
+}
+
+export async function getStarterMomentum() {
+  const db = await getDb();
+  if (!db) return { starterResolutions: 0, adaptedResolutions: 0, seedEvents: 0 };
+  const [resolutionCount] = await db.select({ value: count() }).from(resolutions).where(like(resolutions.slug, "seed50-%"));
+  const [adaptedCount] = await db
+    .select({ value: count() })
+    .from(resolutionReferrals)
+    .innerJoin(resolutions, eq(resolutions.id, resolutionReferrals.targetResolutionId))
+    .where(like(resolutions.slug, "seed50-%"));
+  const [eventCount] = await db.select({ value: count() }).from(productEvents).where(like(productEvents.eventType, "starter_resolution_%"));
+  return {
+    starterResolutions: Number(resolutionCount?.value ?? 0),
+    adaptedResolutions: Number(adaptedCount?.value ?? 0),
+    seedEvents: Number(eventCount?.value ?? 0),
+  };
 }
 
 type CreateResolutionData = {

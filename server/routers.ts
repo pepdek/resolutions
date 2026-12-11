@@ -12,6 +12,7 @@ import {
   getMessagesForResolution,
   getResolutionBySlug,
   getResolutionForOwner,
+  getStarterMomentum,
   recordProductEvent,
   recordReferral,
   updateResolutionStatus,
@@ -69,6 +70,13 @@ async function requireOwner(slug: string, ownerToken: string) {
 
 export const appRouter = router({
   system: systemRouter,
+  momentum: router({
+    preview: publicProcedure.query(async () => ({
+      current: await getStarterMomentum(),
+      modeledPairedResolutions: 96,
+      modeledFriendTurns: 184,
+    })),
+  }),
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),
     logout: publicProcedure.mutation(({ ctx }) => {
