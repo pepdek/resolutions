@@ -46,6 +46,8 @@ Use a loose editorial composition rather than a rigid dashboard grid. The homepa
 
 Interactions should feel direct and forgiving. The free path should never make the user feel trapped. Friend contributions are short and warm. Missed check-ins use “Restarting” rather than failure language. The next action is always explicit and singular.
 
+The social loop borrows the useful shape of a turn-based word game without copying its brand: a friend gets one easy move, the creator gets a meaningful return moment, and a resolution can be remixed into a new one. The product should make it easy to send a link, leave one small note, see a prompt that invites a response, and return later. Seed examples are explicitly labeled starter examples so they can teach the loop without becoming fabricated social proof.
+
 ## Animation
 
 Use subtle motion only: cards enter with a 180ms upward fade, buttons lift 1px on hover, progress changes ease over 300ms, and message chips softly scale on selection. Avoid noisy confetti, parallax, autoplay video, and crypto-style shimmer.

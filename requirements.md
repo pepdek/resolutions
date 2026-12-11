@@ -29,6 +29,8 @@ A user can create a resolution, share it with friends, receive encouragements an
 
 The launch target is 250 real resolutions and hundreds of invited friends. The product must support source attribution and aggregate cohort reporting, but the first build should not expose a public directory of real resolutions.
 
+For preview and product-shaping, a transparent starter cohort may be seeded as long as every record is labeled as a starter example, is not presented as a real person or testimonial, and is not counted as real cohort traction. The first 50 starter records use the same copy/adapt loop as the intended cohort so the experience can be tested before real participants arrive.
+
 The friend thank-you flow should offer “Make my resolution,” “Copy this resolution,” or “Adapt this resolution” after a contribution. Any copied resolution must be a new resolution object and must not reveal the original private messages.
 
 ## Monetization requirements
