@@ -12,6 +12,7 @@ import {
   getMessagesForResolution,
   getResolutionBySlug,
   getResolutionForOwner,
+  getLoopAnalytics,
   getStarterMomentum,
   recordProductEvent,
   recordReferral,
@@ -19,7 +20,7 @@ import {
 } from "./db";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
-import { publicProcedure, router } from "./_core/trpc";
+import { adminProcedure, publicProcedure, router } from "./_core/trpc";
 import { TRPCError } from "@trpc/server";
 
 const promptTypes = ["encouragement", "difficult_day", "prediction", "challenge"] as const;
@@ -76,6 +77,9 @@ export const appRouter = router({
       modeledPairedResolutions: 96,
       modeledFriendTurns: 184,
     })),
+  }),
+  analytics: router({
+    loop: adminProcedure.query(() => getLoopAnalytics()),
   }),
   auth: router({
     me: publicProcedure.query(opts => opts.ctx.user),

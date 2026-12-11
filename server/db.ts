@@ -123,6 +123,22 @@ export async function getStarterMomentum() {
   };
 }
 
+export async function getLoopAnalytics() {
+  const db = await getDb();
+  if (!db) return { creators: 0, friendMessages: 0, checkIns: 0, secondGenerationResolutions: 0 };
+  const rows = await db
+    .select({ eventType: productEvents.eventType, total: count() })
+    .from(productEvents)
+    .groupBy(productEvents.eventType);
+  const totals = new Map(rows.map(row => [row.eventType, Number(row.total)]));
+  return {
+    creators: totals.get("resolution_created") ?? 0,
+    friendMessages: totals.get("friend_message_submitted") ?? 0,
+    checkIns: totals.get("weekly_checkin_submitted") ?? 0,
+    secondGenerationResolutions: totals.get("resolution_copied") ?? 0,
+  };
+}
+
 type CreateResolutionData = {
   slug: string;
   creatorName: string;
