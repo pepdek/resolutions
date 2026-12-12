@@ -38,3 +38,16 @@ export function CopyButton({ text, label, primary }: { text: string; label: stri
 
 export const Problem = ({ error }: { error?: { message: string } | null }) =>
   error ? <p className="problem" role="alert">{error.message}</p> : null;
+
+export type WallRow = { slug: string; name: string; goal: string; price: string; hitCount: number; ending: string | null; isExample: boolean };
+
+/** The price leads, because it is the part worth reading. */
+export function Board({ rows }: { rows: WallRow[] }) {
+  return <ul className="prices">{rows.map(r => <li key={r.slug}>
+    <Link href={`/r/${r.slug}`}>
+      <div><Given>{r.price}</Given></div>
+      <span>{r.isExample ? "Example: to" : `${r.name}${r.ending === "buried" ? " quit trying to" : ", to"}`} {r.goal}</span>
+      {!r.isExample && <strong>{r.hitCount} {r.hitCount === 1 ? "hit" : "hits"}</strong>}
+    </Link>
+  </li>)}</ul>;
+}

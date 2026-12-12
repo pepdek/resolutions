@@ -1,16 +1,16 @@
 :root {
-  --bg: #f2f4f7;
+  --bg: #eef2f8;
   --surface: #ffffff;
-  --text: #141922;
-  --text-muted: #4a5568;
-  --line: #6b778a;
-  --accent: #1f3fbf;
-  --accent-press: #172f8f;
+  --text: #101636;
+  --text-muted: #414b6b;
+  --line: #616c8f;
+  --accent: #2438d6;
+  --accent-press: #1a2aa8;
   --on-accent: #ffffff;
   --danger: #a3123a;
-  --display: "Young Serif", serif;
+  --display: "Alfa Slab One", serif;
   --body: "Atkinson Hyperlegible", sans-serif;
-  --r: 8px;
+  --r: 2px;
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); color: var(--text); font: 400 1.125rem/1.5 var(--body); }
@@ -38,14 +38,8 @@ footer a { margin-right: 24px; }
 ul { list-style: none; padding: 0; margin: 0; }
 li { margin-bottom: 16px; }
 
-.hero { display: grid; gap: 32px; }
-.hero h1 { font-size: clamp(2.75rem, 9vw, 5rem); line-height: 1.02; }
-@media (min-width: 820px) { .hero { grid-template-columns: 3fr 2fr; align-items: end; padding-top: 32px; } }
-.how p { font-size: 1.25rem; }
-.how p:nth-of-type(2) { margin-left: min(8vw, 96px); }
-.how p:nth-of-type(3) { margin-left: min(16vw, 192px); }
-
-.given { text-decoration: line-through solid var(--accent) 0.09em; }
+/* The one highlight: what you give up is scratched out by hand. */
+.given { text-decoration: none; padding: 0 0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M2 13C50 6 120 5 196 9M190 12C130 11 70 12 12 16' fill='none' stroke='%235668ff' stroke-width='2.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center 58% / 100% 0.45em no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .example, .cost { font-family: var(--display); font-size: 1.5rem; line-height: 1.35; }
 .note { color: var(--text-muted); font-size: 1rem; margin-top: 8px; }
 .problem, .bs { color: var(--danger); font-weight: 700; }
@@ -84,14 +78,47 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .grave .epitaph { font-family: var(--display); }
 .horn { font-family: var(--display); font-size: 1.5rem; }
 
-.wall a { display: grid; gap: 4px; padding: 16px 20px; background: var(--surface); border-radius: var(--r); text-decoration: none; border: 2px solid transparent; }
-.wall a:hover { border-color: var(--line); }
-.wall .goal { font-family: var(--display); font-size: 1.25rem; line-height: 1.3; }
-.wall .count { font-size: 1rem; }
-.wall li:first-child .goal { font-size: 1.75rem; }
-
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } button:active { transform: none; } }
 
 .prompt { white-space: pre-wrap; font: 400 1rem/1.5 var(--body); margin: 0 0 16px; }
 .files { margin-top: 64px; }
 .files a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+
+header, footer, main { max-width: 760px; }
+main.wide, main.wide ~ footer, header:has(+ main.wide) { max-width: 1200px; }
+.brand { font-size: 1.25rem; }
+
+.hero { display: grid; gap: 32px; margin-bottom: 96px; }
+.hero h1 { overflow-wrap: normal; font-size: clamp(2.75rem, 7vw, 5.25rem); line-height: 1; letter-spacing: -0.01em; }
+.pitch p { font-size: 1.375rem; max-width: 30ch; }
+@media (min-width: 900px) { .hero { grid-template-columns: 1.15fr 1fr; gap: 64px; align-items: center; padding-top: 32px; } }
+
+/* The pledge reads as a slip you fill in: words printed, answers written on the lines. */
+.slip { background: var(--surface); padding: 32px 24px; margin: 0; box-shadow: 8px 8px 0 var(--text); }
+.slip label:not(.check) { font: 400 1.5rem/1.2 var(--display); }
+.slip label:not(.check) input { border-width: 0 0 2px; border-radius: 0; padding: 8px 0; font-size: 1.25rem; }
+.slip .cost-field input { font-size: 1.5rem; }
+.slip .primary { width: 100%; min-height: 56px; font-size: 1.25rem; }
+.slip .note { margin: 0; }
+
+/* The board runs edge to edge in ink so the prices read like a posted list. */
+.board { background: var(--text); color: var(--bg); box-shadow: 0 0 0 100vmax var(--text); clip-path: inset(0 -100vmax); padding: 48px 0; margin-bottom: 64px; }
+.board h2 { font-size: clamp(2rem, 6vw, 3rem); margin-bottom: 32px; }
+.board .button { margin-top: 16px; }
+.board :focus-visible { outline-color: var(--bg); }
+.prices { columns: 300px; column-gap: 48px; }
+.prices li { break-inside: avoid; margin: 0 0 32px; }
+.prices a { display: grid; gap: 4px; text-decoration: none; justify-items: start; }
+.prices .given { font: 400 1.75rem/1.2 var(--display); }
+.prices li:nth-child(5n+1) .given { font-size: 2.5rem; }
+.prices a > span { color: #c3cbe6; }
+.prices a > div { line-height: 1.2; }
+.prices a:hover > span { text-decoration: underline; }
+
+.calendar dl { display: grid; gap: 8px; margin: 0; }
+.calendar dt { font: 400 1.75rem/1.2 var(--display); margin-top: 24px; }
+.calendar dd { margin: 0; max-width: 52ch; }
+@media (min-width: 760px) { .calendar dl { grid-template-columns: 260px 1fr; gap: 32px; } .calendar dt { margin: 0; text-align: right; } }
+
+.pledge h1 { font-size: clamp(2.25rem, 8vw, 3.5rem); }
+.cost { font-size: 2rem; }

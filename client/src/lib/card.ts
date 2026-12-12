@@ -1,8 +1,8 @@
 /** Draws the 1080x1350 share image in the browser. */
 export type CardData = { name: string; goal: string; price: string; ending: string | null; epitaph: string | null; hitCount: number };
 
-const INK = "#141922", PAPER = "#F2F4F7", BLUE = "#1F3FBF", MUTED = "#4A5568";
-const DISPLAY = "'Young Serif', serif", BODY = "'Atkinson Hyperlegible', sans-serif";
+const INK = "#101636", PAPER = "#EEF2F8", BLUE = "#2438D6", MUTED = "#414B6B";
+const DISPLAY = "'Alfa Slab One', serif", BODY = "'Atkinson Hyperlegible', sans-serif";
 
 function wrap(c: CanvasRenderingContext2D, text: string, max: number) {
   const words = text.split(" ").flatMap(w => {

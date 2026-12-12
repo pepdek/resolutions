@@ -16,10 +16,10 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/atkinson-hyperlegible':
+      '@fontsource/alfa-slab-one':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/young-serif':
+      '@fontsource/atkinson-hyperlegible':
         specifier: ^5.3.1
         version: 5.3.1
       '@hookform/resolvers':
@@ -879,11 +879,11 @@ packages:
   '@floating-ui/utils@0.2.10':
     resolution: {integrity: sha512-aGTxbpbg8/b5JfU1HXSrbH3wXZuLPJcNEcZQFMxLs3oSzgtVu6nFPkbbGGUvBcUjKV2YyB9Wxxabo+HEH9tcRQ==}
 
+  '@fontsource/alfa-slab-one@5.3.1':
+    resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
+
   '@fontsource/atkinson-hyperlegible@5.3.1':
     resolution: {integrity: sha512-esxZKkqE3WrZbMCaOnuFD4wJQZAfB53M2q9KRgAKrE1lQl6ZOyLwfK7sl6Jw/ZWwRnCOF65SY4NksVCAhRXA9Q==}
-
-  '@fontsource/young-serif@5.3.1':
-    resolution: {integrity: sha512-Iw7FslB3GCn4MhW0+TeJR+MlI00xdo7lBE4lv9zhya+n7FHlSXNGyQ1R/fSflA2SgJt1q7tJbxqlL3R/lkrxwA==}
 
   '@hookform/resolvers@5.2.2':
     resolution: {integrity: sha512-A/IxlMLShx3KjV/HeTcTfaMxdwy690+L/ZADoeaTltLx+CVuzkeVIPuybK3jrRfw7YZnmdKsVVHAlEPIAEUNlA==}
@@ -4316,9 +4316,9 @@ snapshots:
 
   '@floating-ui/utils@0.2.10': {}
 
-  '@fontsource/atkinson-hyperlegible@5.3.1': {}
+  '@fontsource/alfa-slab-one@5.3.1': {}
 
-  '@fontsource/young-serif@5.3.1': {}
+  '@fontsource/atkinson-hyperlegible@5.3.1': {}
 
   '@hookform/resolvers@5.2.2(react-hook-form@7.64.0(react@19.2.1))':
     dependencies:
