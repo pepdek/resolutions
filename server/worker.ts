@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
 import { renderSharePage } from "./shareMeta";
 
@@ -13,8 +14,9 @@ export default {
     }
     if (url.pathname === "/api/health") return Response.json({ status: "ok" });
     if (url.pathname.startsWith("/api/trpc/")) {
-      return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({}) });
+      return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({ origin: url.origin }) });
     }
+    if (url.pathname === "/api/stripe" && request.method === "POST") return stripeWebhook(request);
     const share = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,32})\/?$/);
     if (share) {
       const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));

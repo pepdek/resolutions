@@ -1,229 +1,244 @@
+import { env } from "cloudflare:workers";
 import { createHash, randomBytes } from "node:crypto";
+import { TRPCError } from "@trpc/server";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import {
-  addCheckIn,
-  createAbuseReport,
-  addResolutionMessage,
-  createResolution,
-  deleteResolutionMessage,
-  getCheckInsForResolution,
-  getMessagesForResolution,
-  getResolutionBySlug,
-  getResolutionForOwner,
-  getStarterMomentum,
-  recordProductEvent,
-  recordReferral,
-  updateResolutionStatus,
-} from "./db";
+import { flags, hits, pacts, votes, weeks, witnesses } from "../drizzle/schema";
+import { goalProblem, priceProblem, timing, verdict, weekAt, WITNESS_SEATS, type Sku } from "../shared/rules";
+import { db, grant } from "./db";
+import { checkout, paymentsMode } from "./payments";
 import { publicProcedure, router } from "./trpc";
-import { TRPCError } from "@trpc/server";
 
-const promptTypes = ["encouragement", "difficult_day", "prediction", "challenge"] as const;
-const checkInStatuses = ["on_track", "behind", "restarting", "completed"] as const;
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const newToken = () => randomBytes(24).toString("hex");
+const bad = (message: string) => new TRPCError({ code: "BAD_REQUEST", message });
+const season = () => timing(env.SEASON_START);
+/** Three reports from different browsers takes a page off the wall. */
+const FLAG_LIMIT = 3;
 
-const resolutionInput = z.object({
-  creatorName: z.string().trim().min(1).max(120),
-  title: z.string().trim().min(3).max(180),
-  description: z.string().trim().max(500).optional(),
-  minimumBehavior: z.string().trim().min(2).max(240),
-  frequency: z.string().trim().min(2).max(100),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  cadence: z.enum(["weekly", "monthly"]),
-});
+const slug = z.string().min(6).max(20);
+const token = z.string().min(20).max(100);
+const key = z.string().min(10).max(64);
+const line = (max: number) => z.string().trim().min(1).max(max);
 
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+async function getPact(s: string) {
+  const [p] = await db().select().from(pacts).where(eq(pacts.slug, s)).limit(1);
+  if (!p) throw new TRPCError({ code: "NOT_FOUND", message: "No resolution lives at this address." });
+  return p;
 }
-
-function newOwnerToken() {
-  return randomBytes(24).toString("hex");
+async function asOwner(s: string, t: string) {
+  const p = await getPact(s);
+  if (p.ownerHash !== hash(t)) throw new TRPCError({ code: "UNAUTHORIZED", message: "Only the owner can do that." });
+  return p;
 }
-
-function dateFromInput(value: string) {
-  const date = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) throw new TRPCError({ code: "BAD_REQUEST", message: "Please choose a valid date." });
-  return date;
+async function findWitness(pactId: number, t?: string) {
+  if (!t) return undefined;
+  const [w] = await db().select().from(witnesses).where(and(eq(witnesses.pactId, pactId), eq(witnesses.tokenHash, hash(t)))).limit(1);
+  return w;
 }
-
-function publicResolution(resolution: Awaited<ReturnType<typeof getResolutionBySlug>>) {
-  if (!resolution) return null;
-  const { creatorTokenHash: _creatorTokenHash, ...safeResolution } = resolution;
-  return safeResolution;
+const alive = (p: { ending: string | null }) => { if (p.ending === "buried") throw bad("This one is buried."); };
+function checkWords(goal: string, price: string) {
+  const problem = goalProblem(goal) ?? priceProblem(price, goal);
+  if (problem) throw bad(problem);
 }
-
-async function requireResolution(slug: string) {
-  const resolution = await getResolutionBySlug(slug);
-  if (!resolution) throw new TRPCError({ code: "NOT_FOUND", message: "That resolution could not be found." });
-  return resolution;
-}
-
-async function requireOwner(slug: string, ownerToken: string) {
-  const resolution = await getResolutionForOwner(slug, hashToken(ownerToken));
-  if (!resolution) throw new TRPCError({ code: "UNAUTHORIZED", message: "This private link is no longer valid." });
-  return resolution;
-}
+const flagged = sql`(select count(*) from flags where flags.pactId = ${pacts.id}) >= ${FLAG_LIMIT}`;
 
 export const appRouter = router({
-  momentum: router({
-    preview: publicProcedure.query(async () => ({
-      current: await getStarterMomentum(),
-      modeledPairedResolutions: 96,
-      modeledFriendTurns: 184,
-    })),
+  meta: publicProcedure.query(() => ({ ...season(), payments: paymentsMode(), now: Date.now() })),
+
+  wall: publicProcedure.query(async () =>
+    db().select({ slug: pacts.slug, name: pacts.name, goal: pacts.goal, price: pacts.price, hitCount: pacts.hitCount, ending: pacts.ending })
+      .from(pacts).where(and(eq(pacts.isPublic, true), sql`not ${flagged}`))
+      .orderBy(desc(pacts.hitCount), desc(pacts.id)).limit(100)),
+
+  create: publicProcedure
+    .input(z.object({ name: line(40), goal: line(100), price: line(100), isPublic: z.boolean() }))
+    .mutation(async ({ input }) => {
+      checkWords(input.goal, input.price);
+      const ownerToken = newToken();
+      const [p] = await db().insert(pacts)
+        .values({ ...input, slug: nanoid(10), ownerHash: hash(ownerToken), inviteCode: nanoid(12) }).returning();
+      return { slug: p.slug, ownerToken };
+    }),
+
+  get: publicProcedure
+    .input(z.object({ slug, ownerToken: token.optional(), witnessToken: token.optional(), nodKey: key.optional() }))
+    .query(async ({ input }) => {
+      const p = await getPact(input.slug);
+      const d = db();
+      const [ws, wk, hs, fl] = await Promise.all([
+        d.select().from(witnesses).where(eq(witnesses.pactId, p.id)).orderBy(asc(witnesses.seat)),
+        d.select().from(weeks).where(eq(weeks.pactId, p.id)).orderBy(desc(weeks.week)),
+        d.select().from(hits).where(and(eq(hits.pactId, p.id), ne(hits.kind, "nod"))).orderBy(desc(hits.id)).limit(20),
+        d.select({ n: sql<number>`count(*)` }).from(flags).where(eq(flags.pactId, p.id)),
+      ]);
+      const vs = wk.length ? await d.select().from(votes).where(inArray(votes.weekId, wk.map(w => w.id))) : [];
+      const isOwner = !!input.ownerToken && p.ownerHash === hash(input.ownerToken);
+      const me = input.witnessToken ? ws.find(w => w.tokenHash === hash(input.witnessToken!)) : undefined;
+      const nodded = input.nodKey
+        ? (await d.select({ id: hits.id }).from(hits).where(and(eq(hits.pactId, p.id), eq(hits.nodKey, input.nodKey))).limit(1)).length > 0
+        : false;
+      const now = Date.now();
+      const current = weekAt(now, season());
+      return {
+        slug: p.slug, name: p.name, goal: p.goal, price: p.price, firstGoal: p.firstGoal,
+        isPublic: p.isPublic, ending: p.ending, epitaph: p.epitaph, hitCount: p.hitCount, hasPass: p.hasPass,
+        hidden: (fl[0]?.n ?? 0) >= FLAG_LIMIT,
+        role: isOwner ? "owner" as const : me ? "witness" as const : "visitor" as const,
+        inviteCode: isOwner ? p.inviteCode : null,
+        myWitnessId: me?.id ?? null,
+        witnesses: ws.map(w => ({ id: w.id, name: w.name, bs: w.bs })),
+        currentWeek: current,
+        answeredThisWeek: wk.some(w => w.week === current),
+        nodded,
+        weeks: wk.map(w => {
+          const cast = vs.filter(v => v.weekId === w.id && ws.some(x => x.id === v.witnessId));
+          return {
+            id: w.id, week: w.week, answer: w.answer, excuse: w.excuse,
+            verdict: w.answer === "excuse" ? verdict(cast.map(v => v.accept), ws.length, w.vetoed) : null,
+            vetoed: w.vetoed,
+            myVote: me ? cast.find(v => v.witnessId === me.id)?.accept ?? null : null,
+          };
+        }),
+        hits: hs.map(h => ({ id: h.id, kind: h.kind, fromName: h.fromName, note: h.note })),
+      };
+    }),
+
+  join: publicProcedure
+    .input(z.object({ slug, code: z.string().max(20), name: line(40) }))
+    .mutation(async ({ input }) => {
+      const p = await getPact(input.slug);
+      alive(p);
+      if (input.code !== p.inviteCode) throw bad("That invite link is no longer good. Ask for a new one.");
+      const taken = await db().select({ seat: witnesses.seat }).from(witnesses).where(eq(witnesses.pactId, p.id));
+      const seat = Array.from({ length: WITNESS_SEATS }, (_, i) => i).find(i => !taken.some(t => t.seat === i));
+      if (seat === undefined) throw bad("Both witness seats are taken.");
+      const witnessToken = newToken();
+      await db().insert(witnesses).values({ pactId: p.id, seat, name: input.name, tokenHash: hash(witnessToken) });
+      return { witnessToken };
+    }),
+
+  removeWitness: publicProcedure
+    .input(z.object({ slug, ownerToken: token, witnessId: z.number().int() }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      await db().delete(witnesses).where(and(eq(witnesses.id, input.witnessId), eq(witnesses.pactId, p.id)));
+      // A new code stops the removed person walking back in with the old link.
+      await db().update(pacts).set({ inviteCode: nanoid(12) }).where(eq(pacts.id, p.id));
+    }),
+
+  callBs: publicProcedure
+    .input(z.object({ slug, witnessToken: token, reason: line(140) }))
+    .mutation(async ({ input }) => {
+      const p = await getPact(input.slug);
+      alive(p);
+      const w = await findWitness(p.id, input.witnessToken);
+      if (!w) throw bad("Only a witness can call BS.");
+      await db().update(witnesses).set({ bs: input.reason }).where(eq(witnesses.id, w.id));
+    }),
+
+  rewritePrice: publicProcedure
+    .input(z.object({ slug, ownerToken: token, price: line(100) }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      alive(p);
+      checkWords(p.goal, input.price);
+      await db().update(pacts).set({ price: input.price }).where(eq(pacts.id, p.id));
+      await db().update(witnesses).set({ bs: null }).where(eq(witnesses.pactId, p.id));
+    }),
+
+  checkIn: publicProcedure
+    .input(z.object({ slug, ownerToken: token, answer: z.enum(["yes", "no", "excuse"]), excuse: z.string().trim().max(200).optional() }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      alive(p);
+      const week = weekAt(Date.now(), season());
+      if (week === null) throw bad("Check-ins are closed right now.");
+      if (input.answer === "excuse" && !input.excuse) throw bad("Write the excuse so your witnesses can judge it.");
+      const saved = await db().insert(weeks)
+        .values({ pactId: p.id, week, answer: input.answer, excuse: input.answer === "excuse" ? input.excuse! : null })
+        .onConflictDoNothing().returning();
+      if (!saved.length) throw bad("You already answered for this week.");
+    }),
+
+  vote: publicProcedure
+    .input(z.object({ slug, witnessToken: token, weekId: z.number().int(), accept: z.boolean() }))
+    .mutation(async ({ input }) => {
+      const p = await getPact(input.slug);
+      const w = await findWitness(p.id, input.witnessToken);
+      if (!w) throw bad("Only a witness can vote.");
+      const [wk] = await db().select().from(weeks).where(and(eq(weeks.id, input.weekId), eq(weeks.pactId, p.id), eq(weeks.answer, "excuse")));
+      if (!wk) throw bad("There is no excuse to vote on.");
+      await db().insert(votes).values({ weekId: wk.id, witnessId: w.id, accept: input.accept }).onConflictDoNothing();
+    }),
+
+  end: publicProcedure
+    .input(z.object({
+      slug, ownerToken: token, choice: z.enum(["recommitted", "shrunk", "buried"]),
+      goal: z.string().trim().max(100).optional(), price: z.string().trim().max(100).optional(),
+      epitaph: z.string().trim().max(120).optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      alive(p);
+      if (input.choice !== "buried" && Date.now() < season().quitDay) throw bad("That choice opens on Quitter’s Day.");
+      const patch: Partial<typeof pacts.$inferInsert> = { ending: input.choice, endedAt: new Date() };
+      if (input.choice === "shrunk") {
+        const goal = input.goal ?? "", price = input.price ?? "";
+        checkWords(goal, price);
+        Object.assign(patch, { goal, price, firstGoal: p.firstGoal ?? p.goal });
+      }
+      if (input.choice === "buried") patch.epitaph = input.epitaph || null;
+      await db().update(pacts).set(patch).where(eq(pacts.id, p.id));
+    }),
+
+  setPublic: publicProcedure
+    .input(z.object({ slug, ownerToken: token, isPublic: z.boolean() }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      await db().update(pacts).set({ isPublic: input.isPublic }).where(eq(pacts.id, p.id));
+    }),
+
+  nod: publicProcedure.input(z.object({ slug, nodKey: key })).mutation(async ({ input }) => {
+    const p = await getPact(input.slug);
+    const saved = await db().insert(hits).values({ pactId: p.id, kind: "nod", nodKey: input.nodKey }).onConflictDoNothing().returning();
+    if (saved.length) await db().update(pacts).set({ hitCount: sql`${pacts.hitCount} + 1` }).where(eq(pacts.id, p.id));
   }),
-  resolutions: router({
-    create: publicProcedure.input(resolutionInput).mutation(async ({ input }) => {
-      const ownerToken = newOwnerToken();
-      const resolution = await createResolution({
-        slug: nanoid(10),
-        creatorName: input.creatorName,
-        title: input.title,
-        description: input.description,
-        minimumBehavior: input.minimumBehavior,
-        frequency: input.frequency,
-        startDate: dateFromInput(input.startDate),
-        endDate: dateFromInput(input.endDate),
-        cadence: input.cadence,
-        creatorTokenHash: hashToken(ownerToken),
-      });
-      await recordProductEvent({ eventType: "resolution_created", resolutionId: resolution.id });
-      return { resolution: publicResolution(resolution), ownerToken };
+
+  buy: publicProcedure
+    .input(z.object({
+      slug, sku: z.enum(["clap", "horn", "roast", "veto", "pass"]),
+      fromName: z.string().trim().max(40).optional(), note: z.string().trim().max(140).optional(),
+      weekId: z.number().int().optional(), ownerToken: token.optional(), witnessToken: token.optional(),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const p = await getPact(input.slug);
+      const sku = input.sku as Sku;
+      const inGroup = (!!input.ownerToken && p.ownerHash === hash(input.ownerToken)) || !!(await findWitness(p.id, input.witnessToken));
+      if (sku === "roast" && !input.note) throw bad("Write the roast first.");
+      // Roasts carry free text, so only people in the group can send them.
+      if ((sku === "roast" || sku === "veto" || sku === "pass") && !inGroup) throw bad("That one is for the owner and witnesses.");
+      if (sku === "veto") {
+        const [wk] = await db().select().from(weeks).where(and(eq(weeks.id, input.weekId ?? 0), eq(weeks.pactId, p.id), eq(weeks.answer, "excuse")));
+        if (!wk) throw bad("There is no excuse to veto.");
+      }
+      const g = { pactId: p.id, sku, fromName: input.fromName || "Someone", note: input.note, weekId: input.weekId };
+      if (p.hasPass && inGroup && sku !== "pass") { await grant(g, false); return { url: null }; }
+      if (paymentsMode() === "off") throw bad("Paid hits are not on sale yet.");
+      return { url: await checkout(g, ctx.origin, p.slug) };
     }),
 
-    bySlug: publicProcedure.input(z.object({ slug: z.string().min(4).max(32) })).query(async ({ input }) => {
-      const resolution = await requireResolution(input.slug);
-      const messages = await getMessagesForResolution(resolution.id);
-      return {
-        resolution: publicResolution(resolution),
-        messageCount: messages.length,
-      };
+  removeHit: publicProcedure
+    .input(z.object({ slug, ownerToken: token, hitId: z.number().int() }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      await db().delete(hits).where(and(eq(hits.id, input.hitId), eq(hits.pactId, p.id), ne(hits.kind, "nod")));
     }),
 
-    owner: publicProcedure.input(z.object({ slug: z.string().min(4).max(32), ownerToken: z.string().min(20).max(100) })).query(async ({ input }) => {
-      const resolution = await requireOwner(input.slug, input.ownerToken);
-      return {
-        resolution: publicResolution(resolution),
-        messages: await getMessagesForResolution(resolution.id),
-        checkIns: await getCheckInsForResolution(resolution.id),
-      };
-    }),
-
-    addMessage: publicProcedure.input(z.object({
-      slug: z.string().min(4).max(32),
-      senderName: z.string().trim().min(1).max(120),
-      promptType: z.enum(promptTypes),
-      body: z.string().trim().min(3).max(800),
-      isAnonymous: z.boolean().default(false),
-    })).mutation(async ({ input }) => {
-      const resolution = await requireResolution(input.slug);
-      const message = await addResolutionMessage({
-        resolutionId: resolution.id,
-        senderName: input.senderName,
-        promptType: input.promptType,
-        body: input.body,
-        isAnonymous: input.isAnonymous ? 1 : 0,
-      });
-      await recordProductEvent({
-        eventType: "friend_message_submitted",
-        resolutionId: resolution.id,
-        sourceMessageId: message.id,
-        metadata: JSON.stringify({ promptType: input.promptType }),
-      });
-      return { messageId: message.id, slug: resolution.slug };
-    }),
-
-    deleteMessage: publicProcedure.input(z.object({
-      slug: z.string().min(4).max(32),
-      ownerToken: z.string().min(20).max(100),
-      messageId: z.number().int().positive(),
-    })).mutation(async ({ input }) => {
-      const resolution = await requireOwner(input.slug, input.ownerToken);
-      await deleteResolutionMessage(input.messageId, resolution.id);
-      await recordProductEvent({ eventType: "message_deleted", resolutionId: resolution.id, sourceMessageId: input.messageId });
-      return { success: true } as const;
-    }),
-
-    checkIn: publicProcedure.input(z.object({
-      slug: z.string().min(4).max(32),
-      ownerToken: z.string().min(20).max(100),
-      periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-      periodEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-      status: z.enum(checkInStatuses),
-      note: z.string().trim().max(500).optional(),
-    })).mutation(async ({ input }) => {
-      const resolution = await requireOwner(input.slug, input.ownerToken);
-      const checkIn = await addCheckIn({
-        resolutionId: resolution.id,
-        periodStart: dateFromInput(input.periodStart),
-        periodEnd: dateFromInput(input.periodEnd),
-        status: input.status,
-        note: input.note,
-      });
-      await updateResolutionStatus(resolution.id, input.status === "on_track" ? "active" : input.status);
-      await recordProductEvent({ eventType: "weekly_checkin_submitted", resolutionId: resolution.id, metadata: JSON.stringify({ status: input.status }) });
-      return { checkInId: checkIn.id };
-    }),
-
-    copy: publicProcedure.input(resolutionInput.extend({
-      sourceSlug: z.string().min(4).max(32),
-      sourceMessageId: z.number().int().positive().optional(),
-    })).mutation(async ({ input }) => {
-      const source = await requireResolution(input.sourceSlug);
-      const ownerToken = newOwnerToken();
-      const resolution = await createResolution({
-        slug: nanoid(10),
-        creatorName: input.creatorName,
-        title: input.title,
-        description: input.description,
-        minimumBehavior: input.minimumBehavior,
-        frequency: input.frequency,
-        startDate: dateFromInput(input.startDate),
-        endDate: dateFromInput(input.endDate),
-        cadence: input.cadence,
-        creatorTokenHash: hashToken(ownerToken),
-      });
-      await recordProductEvent({
-        eventType: "resolution_copied",
-        resolutionId: resolution.id,
-        sourceResolutionId: source.id,
-        sourceMessageId: input.sourceMessageId,
-      });
-      await recordReferral({
-        sourceResolutionId: source.id,
-        sourceMessageId: input.sourceMessageId,
-        targetResolutionId: resolution.id,
-        kind: "adapt",
-      });
-      return { resolution: publicResolution(resolution), ownerToken };
-    }),
-
-    report: publicProcedure.input(z.object({
-      slug: z.string().min(4).max(32),
-      messageId: z.number().int().positive().optional(),
-      reason: z.enum(["harassment", "spam", "privacy", "other"]),
-      note: z.string().trim().max(500).optional(),
-    })).mutation(async ({ input }) => {
-      const resolution = await requireResolution(input.slug);
-      await createAbuseReport({
-        resolutionId: resolution.id,
-        messageId: input.messageId,
-        reason: input.reason,
-        note: input.note,
-      });
-      await recordProductEvent({ eventType: "abuse_reported", resolutionId: resolution.id, sourceMessageId: input.messageId, metadata: JSON.stringify({ reason: input.reason }) });
-      return { success: true } as const;
-    }),
-
-    trackShare: publicProcedure.input(z.object({
-      slug: z.string().min(4).max(32),
-      channel: z.string().trim().max(40).default("copy_link"),
-    })).mutation(async ({ input }) => {
-      const resolution = await requireResolution(input.slug);
-      await recordProductEvent({ eventType: "resolution_shared", resolutionId: resolution.id, shareChannel: input.channel });
-      return { success: true } as const;
-    }),
+  report: publicProcedure.input(z.object({ slug, reporterKey: key })).mutation(async ({ input }) => {
+    const p = await getPact(input.slug);
+    await db().insert(flags).values({ pactId: p.id, reporterKey: input.reporterKey }).onConflictDoNothing();
   }),
 });
 

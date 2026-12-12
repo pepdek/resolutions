@@ -1,170 +1,32 @@
 import { env } from "cloudflare:workers";
-import { and, count, desc, eq, isNull, like } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
-import {
-  abuseReports,
-  productEvents,
-  resolutionCheckIns,
-  resolutionMessages,
-  resolutionReferrals,
-  resolutions,
-} from "../drizzle/schema";
+import { hits, orders, pacts, weeks } from "../drizzle/schema";
+import type { Sku } from "../shared/rules";
 
-function getDb() {
-  return drizzle(env.DB);
+export const db = () => drizzle(env.DB);
+
+export type Grant = { pactId: number; sku: Sku; fromName?: string; note?: string; weekId?: number };
+
+/** Applies a paid (or pass-covered) item. */
+export async function grant({ pactId, sku, fromName, note, weekId }: Grant, ranked = true) {
+  const d = db();
+  if (sku === "pass") {
+    await d.update(pacts).set({ hasPass: true }).where(eq(pacts.id, pactId));
+  } else if (sku === "veto") {
+    if (weekId) await d.update(weeks).set({ vetoed: true }).where(eq(weeks.id, weekId));
+  } else {
+    await d.batch([
+      d.insert(hits).values({ pactId, kind: sku, fromName: fromName ?? null, note: sku === "roast" ? note ?? null : null }),
+      d.update(pacts).set({ hitCount: sql`${pacts.hitCount} + ${ranked ? 1 : 0}` }).where(eq(pacts.id, pactId)),
+    ]);
+  }
 }
 
-export async function getStarterMomentum() {
-  const db = getDb();
-  const [resolutionCount] = await db.select({ value: count() }).from(resolutions).where(like(resolutions.slug, "seed50-%"));
-  const [adaptedCount] = await db
-    .select({ value: count() })
-    .from(resolutionReferrals)
-    .innerJoin(resolutions, eq(resolutions.id, resolutionReferrals.targetResolutionId))
-    .where(like(resolutions.slug, "seed50-%"));
-  const [eventCount] = await db.select({ value: count() }).from(productEvents).where(like(productEvents.eventType, "starter_resolution_%"));
-  return {
-    starterResolutions: Number(resolutionCount?.value ?? 0),
-    adaptedResolutions: Number(adaptedCount?.value ?? 0),
-    seedEvents: Number(eventCount?.value ?? 0),
-  };
-}
-
-type CreateResolutionData = {
-  slug: string;
-  creatorName: string;
-  title: string;
-  description?: string;
-  minimumBehavior: string;
-  frequency: string;
-  startDate: Date;
-  endDate: Date;
-  cadence: "weekly" | "monthly";
-  creatorTokenHash: string;
-};
-
-export async function createResolution(data: CreateResolutionData) {
-  const db = getDb();
-  const [created] = await db.insert(resolutions).values({
-    ...data,
-    description: data.description || null,
-  }).returning();
-  return created;
-}
-
-export async function getResolutionBySlug(slug: string) {
-  const db = getDb();
-  const result = await db.select().from(resolutions).where(eq(resolutions.slug, slug)).limit(1);
-  return result[0];
-}
-
-export async function getResolutionForOwner(slug: string, creatorTokenHash: string) {
-  const db = getDb();
-  const result = await db
-    .select()
-    .from(resolutions)
-    .where(and(eq(resolutions.slug, slug), eq(resolutions.creatorTokenHash, creatorTokenHash)))
-    .limit(1);
-  return result[0];
-}
-
-export async function getMessagesForResolution(resolutionId: number) {
-  const db = getDb();
-  return db
-    .select()
-    .from(resolutionMessages)
-    .where(and(eq(resolutionMessages.resolutionId, resolutionId), isNull(resolutionMessages.deletedAt)))
-    .orderBy(desc(resolutionMessages.createdAt));
-}
-
-export async function getCheckInsForResolution(resolutionId: number) {
-  const db = getDb();
-  return db
-    .select()
-    .from(resolutionCheckIns)
-    .where(eq(resolutionCheckIns.resolutionId, resolutionId))
-    .orderBy(desc(resolutionCheckIns.createdAt));
-}
-
-export async function addResolutionMessage(data: {
-  resolutionId: number;
-  senderName: string;
-  promptType: "encouragement" | "difficult_day" | "prediction" | "challenge";
-  body: string;
-  isAnonymous: number;
-}) {
-  const db = getDb();
-  const [created] = await db.insert(resolutionMessages).values(data).returning();
-  return created;
-}
-
-export async function deleteResolutionMessage(messageId: number, resolutionId: number) {
-  const db = getDb();
-  await db
-    .update(resolutionMessages)
-    .set({ deletedAt: new Date() })
-    .where(and(eq(resolutionMessages.id, messageId), eq(resolutionMessages.resolutionId, resolutionId)));
-}
-
-export async function addCheckIn(data: {
-  resolutionId: number;
-  periodStart: Date;
-  periodEnd: Date;
-  status: "on_track" | "behind" | "restarting" | "completed";
-  note?: string;
-}) {
-  const db = getDb();
-  const [created] = await db.insert(resolutionCheckIns).values({ ...data, note: data.note || null }).returning();
-  return created;
-}
-
-export async function updateResolutionStatus(resolutionId: number, status: "active" | "behind" | "restarting" | "completed") {
-  const db = getDb();
-  await db.update(resolutions).set({ status }).where(eq(resolutions.id, resolutionId));
-}
-
-export async function recordProductEvent(data: {
-  eventType: string;
-  resolutionId?: number;
-  sourceResolutionId?: number;
-  sourceMessageId?: number;
-  shareChannel?: string;
-  metadata?: string;
-}) {
-  const db = getDb();
-  await db.insert(productEvents).values({
-    ...data,
-    resolutionId: data.resolutionId ?? null,
-    sourceResolutionId: data.sourceResolutionId ?? null,
-    sourceMessageId: data.sourceMessageId ?? null,
-    shareChannel: data.shareChannel ?? null,
-    metadata: data.metadata ?? null,
-  });
-}
-
-export async function recordReferral(data: {
-  sourceResolutionId: number;
-  sourceMessageId?: number;
-  targetResolutionId: number;
-  kind: "copy" | "adapt";
-}) {
-  const db = getDb();
-  await db.insert(resolutionReferrals).values({
-    ...data,
-    sourceMessageId: data.sourceMessageId ?? null,
-  });
-}
-
-export async function createAbuseReport(data: {
-  resolutionId: number;
-  messageId?: number;
-  reason: "harassment" | "spam" | "privacy" | "other";
-  note?: string;
-}) {
-  const db = getDb();
-  await db.insert(abuseReports).values({
-    ...data,
-    messageId: data.messageId ?? null,
-    note: data.note || null,
-  });
+/** Fulfils a Stripe session once, however many times Stripe delivers it. */
+export async function fulfil(sessionId: string, g: Grant) {
+  const inserted = await db().insert(orders)
+    .values({ sessionId, pactId: g.pactId, sku: g.sku, payload: JSON.stringify(g) })
+    .onConflictDoNothing().returning();
+  if (inserted.length) await grant(g);
 }

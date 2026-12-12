@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 const now = sql`(unixepoch())`;
 
@@ -111,3 +111,76 @@ export const abuseReports = sqliteTable(
 export type Resolution = typeof resolutions.$inferSelect;
 export type ResolutionMessage = typeof resolutionMessages.$inferSelect;
 export type ResolutionCheckIn = typeof resolutionCheckIns.$inferSelect;
+
+/* Anti-resolution tables. The tables above belong to the first version and are left in place. */
+export const pacts = sqliteTable("pacts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  slug: text("slug").notNull().unique(),
+  ownerHash: text("ownerHash").notNull().unique(),
+  inviteCode: text("inviteCode").notNull(),
+  name: text("name").notNull(),
+  goal: text("goal").notNull(),
+  price: text("price").notNull(),
+  firstGoal: text("firstGoal"),
+  isPublic: integer("isPublic", { mode: "boolean" }).notNull(),
+  ending: text("ending", { enum: ["recommitted", "shrunk", "buried"] }),
+  epitaph: text("epitaph"),
+  endedAt: integer("endedAt", { mode: "timestamp" }),
+  hitCount: integer("hitCount").default(0).notNull(),
+  hasPass: integer("hasPass", { mode: "boolean" }).default(false).notNull(),
+  createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
+}, t => ({ wallIdx: index("pacts_wall_idx").on(t.isPublic, t.hitCount) }));
+
+export const witnesses = sqliteTable("witnesses", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  seat: integer("seat").notNull(),
+  tokenHash: text("tokenHash").notNull().unique(),
+  name: text("name").notNull(),
+  bs: text("bs"),
+}, t => ({ seatIdx: uniqueIndex("witness_seat_idx").on(t.pactId, t.seat) }));
+
+export const weeks = sqliteTable("weeks", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  week: integer("week").notNull(),
+  answer: text("answer", { enum: ["yes", "no", "excuse"] }).notNull(),
+  excuse: text("excuse"),
+  vetoed: integer("vetoed", { mode: "boolean" }).default(false).notNull(),
+}, t => ({ weekIdx: uniqueIndex("week_once_idx").on(t.pactId, t.week) }));
+
+export const votes = sqliteTable("votes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  weekId: integer("weekId").notNull(),
+  witnessId: integer("witnessId").notNull(),
+  accept: integer("accept", { mode: "boolean" }).notNull(),
+}, t => ({ voteIdx: uniqueIndex("vote_once_idx").on(t.weekId, t.witnessId) }));
+
+export const hits = sqliteTable("hits", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  kind: text("kind", { enum: ["nod", "clap", "horn", "roast"] }).notNull(),
+  fromName: text("fromName"),
+  note: text("note"),
+  /** Set for free nods so each browser gets one per pact. */
+  nodKey: text("nodKey"),
+  createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
+}, t => ({
+  pactIdx: index("hits_pact_idx").on(t.pactId),
+  nodIdx: uniqueIndex("hits_nod_idx").on(t.pactId, t.nodKey),
+}));
+
+export const flags = sqliteTable("flags", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  reporterKey: text("reporterKey").notNull(),
+}, t => ({ flagIdx: uniqueIndex("flag_once_idx").on(t.pactId, t.reporterKey) }));
+
+export const orders = sqliteTable("orders", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  sessionId: text("sessionId").notNull().unique(),
+  pactId: integer("pactId").notNull(),
+  sku: text("sku").notNull(),
+  payload: text("payload").notNull(),
+  createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
+});
