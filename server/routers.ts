@@ -1,4 +1,3 @@
-import { COOKIE_NAME } from "@shared/const";
 import { createHash, randomBytes } from "node:crypto";
 import { nanoid } from "nanoid";
 import { z } from "zod";
@@ -12,15 +11,12 @@ import {
   getMessagesForResolution,
   getResolutionBySlug,
   getResolutionForOwner,
-  getLoopAnalytics,
   getStarterMomentum,
   recordProductEvent,
   recordReferral,
   updateResolutionStatus,
 } from "./db";
-import { getSessionCookieOptions } from "./_core/cookies";
-import { systemRouter } from "./_core/systemRouter";
-import { adminProcedure, publicProcedure, router } from "./_core/trpc";
+import { publicProcedure, router } from "./trpc";
 import { TRPCError } from "@trpc/server";
 
 const promptTypes = ["encouragement", "difficult_day", "prediction", "challenge"] as const;
@@ -70,7 +66,6 @@ async function requireOwner(slug: string, ownerToken: string) {
 }
 
 export const appRouter = router({
-  system: systemRouter,
   momentum: router({
     preview: publicProcedure.query(async () => ({
       current: await getStarterMomentum(),
@@ -78,18 +73,6 @@ export const appRouter = router({
       modeledFriendTurns: 184,
     })),
   }),
-  analytics: router({
-    loop: adminProcedure.query(() => getLoopAnalytics()),
-  }),
-  auth: router({
-    me: publicProcedure.query(opts => opts.ctx.user),
-    logout: publicProcedure.mutation(({ ctx }) => {
-      const cookieOptions = getSessionCookieOptions(ctx.req);
-      ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
-      return { success: true } as const;
-    }),
-  }),
-
   resolutions: router({
     create: publicProcedure.input(resolutionInput).mutation(async ({ input }) => {
       const ownerToken = newOwnerToken();

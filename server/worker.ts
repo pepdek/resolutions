@@ -1,0 +1,27 @@
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { appRouter } from "./routers";
+import { renderSharePage } from "./shareMeta";
+
+const APEX = "resolutionswithfriends.com";
+const REDIRECT_HOSTS = new Set([`www.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (REDIRECT_HOSTS.has(url.hostname)) {
+      return Response.redirect(`https://${APEX}${url.pathname}${url.search}`, 308);
+    }
+    if (url.pathname === "/api/health") return Response.json({ status: "ok" });
+    if (url.pathname.startsWith("/api/trpc/")) {
+      return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({}) });
+    }
+    const share = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,32})\/?$/);
+    if (share) {
+      const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));
+      if (page) return page;
+    }
+    const asset = await env.ASSETS.fetch(request);
+    // The not-found page keeps a real 404 status for crawlers.
+    return url.pathname === "/404" ? new Response(asset.body, { status: 404, headers: asset.headers }) : asset;
+  },
+} satisfies ExportedHandler<Cloudflare.Env>;

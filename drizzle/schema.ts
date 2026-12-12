@@ -1,84 +1,75 @@
-import { date, index, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-export const users = mysqlTable("users", {
-  id: int("id").autoincrement().primaryKey(),
-  openId: varchar("openId", { length: 64 }).notNull().unique(),
-  name: text("name"),
-  email: varchar("email", { length: 320 }),
-  loginMethod: varchar("loginMethod", { length: 64 }),
-  role: mysqlEnum("role", ["user", "admin"]).default("user").notNull(),
-  createdAt: timestamp("createdAt").defaultNow().notNull(),
-  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-  lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
-});
+const now = sql`(unixepoch())`;
 
-export const resolutions = mysqlTable(
+export const resolutions = sqliteTable(
   "resolutions",
   {
-    id: int("id").autoincrement().primaryKey(),
-    slug: varchar("slug", { length: 32 }).notNull().unique(),
-    creatorName: varchar("creatorName", { length: 120 }).notNull(),
-    title: varchar("title", { length: 180 }).notNull(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    slug: text("slug").notNull().unique(),
+    creatorName: text("creatorName").notNull(),
+    title: text("title").notNull(),
     description: text("description"),
-    minimumBehavior: varchar("minimumBehavior", { length: 240 }).notNull(),
-    frequency: varchar("frequency", { length: 100 }).notNull(),
-    startDate: date("startDate").notNull(),
-    endDate: date("endDate").notNull(),
-    cadence: mysqlEnum("cadence", ["weekly", "monthly"]).default("weekly").notNull(),
-    status: mysqlEnum("status", ["active", "behind", "restarting", "completed"]).default("active").notNull(),
-    creatorTokenHash: varchar("creatorTokenHash", { length: 64 }).notNull().unique(),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
-    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+    minimumBehavior: text("minimumBehavior").notNull(),
+    frequency: text("frequency").notNull(),
+    startDate: integer("startDate", { mode: "timestamp" }).notNull(),
+    endDate: integer("endDate", { mode: "timestamp" }).notNull(),
+    cadence: text("cadence", { enum: ["weekly", "monthly"] }).default("weekly").notNull(),
+    status: text("status", { enum: ["active", "behind", "restarting", "completed"] }).default("active").notNull(),
+    creatorTokenHash: text("creatorTokenHash").notNull().unique(),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
+    updatedAt: integer("updatedAt", { mode: "timestamp" }).default(now).$onUpdate(() => new Date()).notNull(),
   },
   table => ({
     slugIdx: index("resolutions_slug_idx").on(table.slug),
   })
 );
 
-export const resolutionMessages = mysqlTable(
+export const resolutionMessages = sqliteTable(
   "resolutionMessages",
   {
-    id: int("id").autoincrement().primaryKey(),
-    resolutionId: int("resolutionId").notNull(),
-    senderName: varchar("senderName", { length: 120 }).notNull(),
-    promptType: mysqlEnum("promptType", ["encouragement", "difficult_day", "prediction", "challenge"]).notNull(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    resolutionId: integer("resolutionId").notNull(),
+    senderName: text("senderName").notNull(),
+    promptType: text("promptType", { enum: ["encouragement", "difficult_day", "prediction", "challenge"] }).notNull(),
     body: text("body").notNull(),
-    isAnonymous: int("isAnonymous").default(0).notNull(),
-    deletedAt: timestamp("deletedAt"),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    isAnonymous: integer("isAnonymous").default(0).notNull(),
+    deletedAt: integer("deletedAt", { mode: "timestamp" }),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
   },
   table => ({
     resolutionIdx: index("messages_resolution_idx").on(table.resolutionId),
   })
 );
 
-export const resolutionCheckIns = mysqlTable(
+export const resolutionCheckIns = sqliteTable(
   "resolutionCheckIns",
   {
-    id: int("id").autoincrement().primaryKey(),
-    resolutionId: int("resolutionId").notNull(),
-    periodStart: date("periodStart").notNull(),
-    periodEnd: date("periodEnd").notNull(),
-    status: mysqlEnum("status", ["on_track", "behind", "restarting", "completed"]).notNull(),
-    note: varchar("note", { length: 500 }),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    resolutionId: integer("resolutionId").notNull(),
+    periodStart: integer("periodStart", { mode: "timestamp" }).notNull(),
+    periodEnd: integer("periodEnd", { mode: "timestamp" }).notNull(),
+    status: text("status", { enum: ["on_track", "behind", "restarting", "completed"] }).notNull(),
+    note: text("note"),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
   },
   table => ({
     resolutionIdx: index("checkins_resolution_idx").on(table.resolutionId),
   })
 );
 
-export const productEvents = mysqlTable(
+export const productEvents = sqliteTable(
   "productEvents",
   {
-    id: int("id").autoincrement().primaryKey(),
-    eventType: varchar("eventType", { length: 80 }).notNull(),
-    resolutionId: int("resolutionId"),
-    sourceResolutionId: int("sourceResolutionId"),
-    sourceMessageId: int("sourceMessageId"),
-    shareChannel: varchar("shareChannel", { length: 40 }),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    eventType: text("eventType").notNull(),
+    resolutionId: integer("resolutionId"),
+    sourceResolutionId: integer("sourceResolutionId"),
+    sourceMessageId: integer("sourceMessageId"),
+    shareChannel: text("shareChannel"),
     metadata: text("metadata"),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
   },
   table => ({
     eventTypeIdx: index("events_type_idx").on(table.eventType),
@@ -86,15 +77,15 @@ export const productEvents = mysqlTable(
   })
 );
 
-export const resolutionReferrals = mysqlTable(
+export const resolutionReferrals = sqliteTable(
   "resolutionReferrals",
   {
-    id: int("id").autoincrement().primaryKey(),
-    sourceResolutionId: int("sourceResolutionId").notNull(),
-    sourceMessageId: int("sourceMessageId"),
-    targetResolutionId: int("targetResolutionId").notNull(),
-    kind: mysqlEnum("kind", ["copy", "adapt"]).notNull(),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sourceResolutionId: integer("sourceResolutionId").notNull(),
+    sourceMessageId: integer("sourceMessageId"),
+    targetResolutionId: integer("targetResolutionId").notNull(),
+    kind: text("kind", { enum: ["copy", "adapt"] }).notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
   },
   table => ({
     sourceIdx: index("referrals_source_idx").on(table.sourceResolutionId),
@@ -102,23 +93,21 @@ export const resolutionReferrals = mysqlTable(
   })
 );
 
-export const abuseReports = mysqlTable(
+export const abuseReports = sqliteTable(
   "abuseReports",
   {
-    id: int("id").autoincrement().primaryKey(),
-    resolutionId: int("resolutionId").notNull(),
-    messageId: int("messageId"),
-    reason: mysqlEnum("reason", ["harassment", "spam", "privacy", "other"]).notNull(),
-    note: varchar("note", { length: 500 }),
-    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    resolutionId: integer("resolutionId").notNull(),
+    messageId: integer("messageId"),
+    reason: text("reason", { enum: ["harassment", "spam", "privacy", "other"] }).notNull(),
+    note: text("note"),
+    createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
   },
   table => ({
     reportResolutionIdx: index("reports_resolution_idx").on(table.resolutionId),
   })
 );
 
-export type User = typeof users.$inferSelect;
-export type InsertUser = typeof users.$inferInsert;
 export type Resolution = typeof resolutions.$inferSelect;
 export type ResolutionMessage = typeof resolutionMessages.$inferSelect;
 export type ResolutionCheckIn = typeof resolutionCheckIns.$inferSelect;

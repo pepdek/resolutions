@@ -23,7 +23,7 @@ export default function NotFound() {
       window.location.replace(NOT_FOUND_PATH);
     }
 
-    return () => robots.remove();
+    return () => { robots.remove(); };
   }, []);
 
   const handleGoHome = () => {

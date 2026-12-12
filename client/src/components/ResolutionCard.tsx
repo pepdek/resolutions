@@ -22,7 +22,7 @@ type ResolutionCardProps = {
 
 function dateValue(date: Date | string) {
   const value = typeof date === "string" ? date : date.toISOString();
-  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 function progressFor(resolution: ResolutionSummary) {

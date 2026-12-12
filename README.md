@@ -1,14 +1,11 @@
 # Resolutions With Friends
 
-React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
+React + tRPC on a Cloudflare Worker, with a D1 (SQLite) database through Drizzle.
 
-- `pnpm dev`: development server; honors `PORT` (default 3000).
-- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
-- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
-- `pnpm check` / `pnpm test`: types and application tests.
+- `pnpm dev:worker`: build and run the whole app locally (run `npx wrangler d1 migrations apply resolutions --local` first).
+- `pnpm dev`: front-end hot reload; proxies `/api` to a running Worker on port 8787.
+- `pnpm check`: type check.
+- `pnpm db:generate`: create a migration after editing `drizzle/schema.ts`.
 
-Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
-
-`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
-
-Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+Deploys run through Cloudflare Workers Builds: build with `pnpm build`, then
+`npx wrangler d1 migrations apply resolutions --remote && npx wrangler deploy`.
