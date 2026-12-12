@@ -42,9 +42,9 @@ export default function PledgeForm() {
     <label>Your first name
       <input required maxLength={40} autoComplete="given-name" value={name} onChange={e => setName(e.target.value)} />
     </label>
-    <label className="check"><input type="checkbox" checked={isPublic} onChange={e => setPublic(e.target.checked)} />Put it on the public wall</label>
     <Problem error={create.error} />
     <button className="primary" disabled={create.isPending}>{create.isPending ? "Saving…" : "Lock it in"}</button>
+    <label className="check"><input type="checkbox" checked={isPublic} onChange={e => setPublic(e.target.checked)} />Put it on the public wall</label>
     <p className="note">Free, no account. You only get one, and it cannot be swapped later.</p>
   </form>;
 }

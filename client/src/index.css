@@ -39,7 +39,7 @@ ul { list-style: none; padding: 0; margin: 0; }
 li { margin-bottom: 16px; }
 
 /* The one highlight: what you give up is scratched out by hand. */
-.given { text-decoration: none; padding: 0 0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M2 13C50 6 120 5 196 9M190 12C130 11 70 12 12 16' fill='none' stroke='%235668ff' stroke-width='2.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center 58% / 100% 0.45em no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.given { text-decoration: none; padding: 0 0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M2 13C50 6 120 5 196 9M190 12C130 11 70 12 12 16' fill='none' stroke='%235668ff' stroke-width='2.6' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center bottom / 100% 0.35em no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .example, .cost { font-family: var(--display); font-size: 1.5rem; line-height: 1.35; }
 .note { color: var(--text-muted); font-size: 1rem; margin-top: 8px; }
 .problem, .bs { color: var(--danger); font-weight: 700; }
@@ -101,19 +101,41 @@ main.wide, main.wide ~ footer, header:has(+ main.wide) { max-width: 1200px; }
 .slip .primary { width: 100%; min-height: 56px; font-size: 1.25rem; }
 .slip .note { margin: 0; }
 
-/* The board runs edge to edge in ink so the prices read like a posted list. */
-.board { background: var(--text); color: var(--bg); box-shadow: 0 0 0 100vmax var(--text); clip-path: inset(0 -100vmax); padding: 48px 0; margin-bottom: 64px; }
-.board h2 { font-size: clamp(2rem, 6vw, 3rem); margin-bottom: 32px; }
-.board .button { margin-top: 16px; }
-.board :focus-visible { outline-color: var(--bg); }
-.prices { columns: 300px; column-gap: 48px; }
-.prices li { break-inside: avoid; margin: 0 0 32px; }
-.prices a { display: grid; gap: 4px; text-decoration: none; justify-items: start; }
-.prices .given { font: 400 1.75rem/1.2 var(--display); }
-.prices li:nth-child(5n+1) .given { font-size: 2.5rem; }
-.prices a > span { color: #c3cbe6; }
-.prices a > div { line-height: 1.2; }
-.prices a:hover > span { text-decoration: underline; }
+/* The wall is a ledger. Rules between rows are doing a job here. */
+.board { margin-bottom: 64px; }
+.board h2 { font-size: clamp(1.75rem, 5vw, 2.5rem); margin-bottom: 24px; }
+.board .button { margin-top: 32px; }
+.ledger { background: var(--surface); box-shadow: 8px 8px 0 var(--text); }
+.ledger-head { display: none; }
+.ledger li { margin: 0; }
+.ledger li + li { border-top: 1px solid #c9d0e3; }
+.ledger a { display: grid; gap: 8px; padding: 16px 20px; text-decoration: none; }
+.ledger a:hover { background: #e3e9f8; }
+.ledger a:focus-visible { outline-offset: -3px; }
+.will { font-size: 1.125rem; line-height: 1.4; }
+.will::first-letter { text-transform: uppercase; }
+.will { display: block; }
+.will small { display: block; margin-top: 4px; font-size: 0.875rem; color: var(--text-muted); }
+.gives { font: 400 1.25rem/1.3 var(--display); }
+.gives::before { content: "Giving up"; display: block; font: 400 0.875rem/1.5 var(--body); color: var(--text-muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 760px) {
+  .ledger-head, .ledger a { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 20px 32px; }
+  .ledger-head { margin: 0; max-width: none; background: var(--text); color: var(--bg); font: 400 1.25rem/1.2 var(--display); padding-block: 16px; }
+  .ledger a { align-items: center; }
+  .gives::before { content: none; }
+}
+
+@media (max-width: 899px) {
+  .brand { font-size: 1rem; }
+  main { padding-top: 8px; }
+  .hero { gap: 16px; }
+  .hero h1 { font-size: clamp(2rem, 9.5vw, 3rem); margin: 0; }
+  .pitch p { display: none; }
+  .slip { padding: 16px 20px 20px; gap: 8px; }
+  .slip label:not(.check) { font-size: 1.125rem; gap: 0; }
+  .slip label:not(.check) input, .slip .cost-field input { font-size: 1.125rem; min-height: 44px; padding: 4px 0; }
+}
 
 .calendar dl { display: grid; gap: 8px; margin: 0; }
 .calendar dt { font: 400 1.75rem/1.2 var(--display); margin-top: 24px; }

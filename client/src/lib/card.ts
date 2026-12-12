@@ -55,7 +55,7 @@ export async function drawCard(d: CardData): Promise<Blob> {
     const price = block(c, d.price, 90, y, 900, 76, DISPLAY);
     c.strokeStyle = BLUE; c.lineWidth = 9; c.lineCap = "round";
     price.lines.forEach((l, i) => {
-      const w = c.measureText(l).width, ly = y + i * 76 * 1.18 + 44;
+      const w = c.measureText(l).width, ly = y + i * 76 * 1.18 + 88;
       c.beginPath(); c.moveTo(78, ly + 8); c.quadraticCurveTo(90 + w / 2, ly - 16, 104 + w, ly + 2); c.stroke();
     });
     c.fillStyle = INK;

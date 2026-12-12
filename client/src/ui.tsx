@@ -14,8 +14,8 @@ export function Page({ title, children, wide }: { title: string; children: React
     <header>
       <Link href="/" className="brand">Resolutions With Friends</Link>
       <nav>
-        {nav("/wall", "The wall")}
-        {slug ? nav(`/r/${slug}`, "Mine") : nav("/make", "Make yours")}
+        {nav("/wall", "Wall")}
+        {slug ? nav(`/r/${slug}`, "Mine") : here !== "/" && nav("/make", "Make yours")}
       </nav>
     </header>
     <main className={wide ? "wide" : undefined}>{children}</main>
@@ -41,13 +41,17 @@ export const Problem = ({ error }: { error?: { message: string } | null }) =>
 
 export type WallRow = { slug: string; name: string; goal: string; price: string; hitCount: number; ending: string | null; isExample: boolean };
 
-/** The price leads, because it is the part worth reading. */
+/** A two-column ledger: what they will do, what it costs them. */
 export function Board({ rows }: { rows: WallRow[] }) {
-  return <ul className="prices">{rows.map(r => <li key={r.slug}>
-    <Link href={`/r/${r.slug}`}>
-      <div><Given>{r.price}</Given></div>
-      <span>{r.isExample ? "Example: to" : `${r.name}${r.ending === "buried" ? " quit trying to" : ", to"}`} {r.goal}</span>
-      {!r.isExample && <strong>{r.hitCount} {r.hitCount === 1 ? "hit" : "hits"}</strong>}
-    </Link>
-  </li>)}</ul>;
+  return <div className="ledger">
+    <p className="ledger-head" aria-hidden="true"><span>I will</span><span>Giving up</span></p>
+    <ul>{rows.map(r => <li key={r.slug}>
+      <Link href={`/r/${r.slug}`}>
+        <span className="will">{r.goal}
+          <small>{r.isExample ? "Example" : `${r.name}${r.ending === "buried" ? ", buried" : ""}, ${r.hitCount} ${r.hitCount === 1 ? "hit" : "hits"}`}</small>
+        </span>
+        <span className="gives"><span className="sr">Giving up </span>{r.price}</span>
+      </Link>
+    </li>)}</ul>
+  </div>;
 }
