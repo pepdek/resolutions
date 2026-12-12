@@ -1,0 +1,1 @@
+ALTER TABLE `pacts` ADD `isExample` integer DEFAULT false NOT NULL;

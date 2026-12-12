@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
-import { useParams } from "wouter";
+import { Link, useParams } from "wouter";
 import { CHECKIN_DELAY, DAY, PRODUCTS, price$, type Sku } from "../../../shared/rules";
 import { googleLink, type Role } from "../../../shared/calendar";
 import { trpc } from "@/lib/trpc";
@@ -38,6 +38,15 @@ export default function Pact() {
   if (!p || !m) return <Page title="Resolution">
     <Problem error={pact.error ?? meta.error} />
     {!pact.error && !meta.error && <p>Loading…</p>}
+  </Page>;
+
+  if (p.isExample) return <Page title={`Example: ${p.goal}`}>
+    <section className="pledge">
+      <h1>I will {p.goal}.</h1>
+      <p className="cost">Giving up <Given>{p.price}</Given></p>
+    </section>
+    <p>This is an example, not a real person.</p>
+    <Link className="button primary" href={`/make#${new URLSearchParams({ goal: p.goal, price: p.price }).toString().replaceAll("+", "%20")}`}>Steal this one</Link>
   </Page>;
 
   const owner = p.role === "owner", witness = p.role === "witness";

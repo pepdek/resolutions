@@ -38,6 +38,7 @@ async function findWitness(pactId: number, t?: string) {
   return w;
 }
 const alive = (p: { ending: string | null }) => { if (p.ending === "buried") throw bad("This one is buried."); };
+const real = (p: { isExample: boolean }) => { if (p.isExample) throw bad("This is an example, not a person."); };
 function checkWords(goal: string, price: string) {
   const problem = goalProblem(goal) ?? priceProblem(price, goal);
   if (problem) throw bad(problem);
@@ -48,9 +49,9 @@ export const appRouter = router({
   meta: publicProcedure.query(() => ({ ...season(), payments: paymentsMode(), now: Date.now() })),
 
   wall: publicProcedure.query(async () =>
-    db().select({ slug: pacts.slug, name: pacts.name, goal: pacts.goal, price: pacts.price, hitCount: pacts.hitCount, ending: pacts.ending })
+    db().select({ slug: pacts.slug, name: pacts.name, goal: pacts.goal, price: pacts.price, hitCount: pacts.hitCount, ending: pacts.ending, isExample: pacts.isExample })
       .from(pacts).where(and(eq(pacts.isPublic, true), sql`not ${flagged}`))
-      .orderBy(desc(pacts.hitCount), desc(pacts.id)).limit(100)),
+      .orderBy(asc(pacts.isExample), desc(pacts.hitCount), desc(pacts.id)).limit(100)),
 
   create: publicProcedure
     .input(z.object({ name: line(40), goal: line(100), price: line(100), isPublic: z.boolean() }))
@@ -82,7 +83,7 @@ export const appRouter = router({
       const now = Date.now();
       const current = weekAt(now, season());
       return {
-        slug: p.slug, name: p.name, goal: p.goal, price: p.price, firstGoal: p.firstGoal,
+        slug: p.slug, isExample: p.isExample, name: p.name, goal: p.goal, price: p.price, firstGoal: p.firstGoal,
         isPublic: p.isPublic, ending: p.ending, epitaph: p.epitaph, hitCount: p.hitCount, hasPass: p.hasPass,
         hidden: (fl[0]?.n ?? 0) >= FLAG_LIMIT,
         role: isOwner ? "owner" as const : me ? "witness" as const : "visitor" as const,
@@ -109,6 +110,7 @@ export const appRouter = router({
     .input(z.object({ slug, code: z.string().max(20), name: line(40) }))
     .mutation(async ({ input }) => {
       const p = await getPact(input.slug);
+      real(p);
       alive(p);
       if (input.code !== p.inviteCode) throw bad("That invite link is no longer good. Ask for a new one.");
       const taken = await db().select({ seat: witnesses.seat }).from(witnesses).where(eq(witnesses.pactId, p.id));
@@ -202,6 +204,7 @@ export const appRouter = router({
 
   nod: publicProcedure.input(z.object({ slug, nodKey: key })).mutation(async ({ input }) => {
     const p = await getPact(input.slug);
+    real(p);
     const saved = await db().insert(hits).values({ pactId: p.id, kind: "nod", nodKey: input.nodKey }).onConflictDoNothing().returning();
     if (saved.length) await db().update(pacts).set({ hitCount: sql`${pacts.hitCount} + 1` }).where(eq(pacts.id, p.id));
   }),
@@ -214,6 +217,7 @@ export const appRouter = router({
     }))
     .mutation(async ({ input, ctx }) => {
       const p = await getPact(input.slug);
+      real(p);
       const sku = input.sku as Sku;
       const inGroup = (!!input.ownerToken && p.ownerHash === hash(input.ownerToken)) || !!(await findWitness(p.id, input.witnessToken));
       if (sku === "roast" && !input.note) throw bad("Write the roast first.");

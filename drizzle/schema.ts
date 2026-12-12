@@ -128,6 +128,7 @@ export const pacts = sqliteTable("pacts", {
   endedAt: integer("endedAt", { mode: "timestamp" }),
   hitCount: integer("hitCount").default(0).notNull(),
   hasPass: integer("hasPass", { mode: "boolean" }).default(false).notNull(),
+  isExample: integer("isExample", { mode: "boolean" }).default(false).notNull(),
   createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
 }, t => ({ wallIdx: index("pacts_wall_idx").on(t.isPublic, t.hitCount) }));
 
