@@ -9,5 +9,7 @@ declare namespace Cloudflare {
     DEMO_PAYMENTS?: string;
     /** ISO date to shift the season for testing. */
     SEASON_START?: string;
+    /** Opens /admin, where pages can be taken down. At least 16 characters. */
+    ADMIN_KEY?: string;
   }
 }

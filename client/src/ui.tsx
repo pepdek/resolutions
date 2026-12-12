@@ -49,7 +49,7 @@ export function Board({ rows }: { rows: WallRow[] }) {
     <ul>{rows.map(r => <li key={r.slug}>
       <Link href={`/r/${r.slug}`}>
         <span className="will">{r.goal}
-          {!r.isExample && <small>{`${r.name}${r.ending === "buried" ? ", buried" : ""}, ${r.hitCount} ${r.hitCount === 1 ? "hit" : "hits"}`}</small>}
+          {!r.isExample && <small>{`${r.name}${r.ending === "buried" ? ", buried" : ""}${r.hitCount ? `, ${r.hitCount} ${r.hitCount === 1 ? "hit" : "hits"}` : ""}`}</small>}
         </span>
         <span className="gives"><span className="sr">Trading in </span>{r.price}</span>
       </Link>

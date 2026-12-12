@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { Link, useParams } from "wouter";
-import { CHECKIN_DELAY, DAY, ITEMS, SEASON_PASS, cheersLabel, dollars, type Item } from "../../../shared/rules";
+import { CHECKIN_DELAY, DAY, ITEMS, SEASON_PASS, bare, cheersLabel, dollars, type Item } from "../../../shared/rules";
 import { googleLink, type Role } from "../../../shared/calendar";
 import { trpc } from "@/lib/trpc";
 import { browserKey, ownerToken, saveOwner, walletKey, witnessToken } from "@/lib/me";
@@ -24,7 +24,7 @@ export default function Pact() {
   const { slug = "" } = useParams();
   useState(() => claimOwnerKey(slug));
   const who = { ownerToken: ownerToken(slug), witnessToken: witnessToken(slug) };
-  const pact = trpc.get.useQuery({ slug, ...who, nodKey: browserKey() }, { refetchInterval: 15_000 });
+  const pact = trpc.get.useQuery({ slug, ...who, nodKey: browserKey() }, { refetchInterval: 15_000, retry: (n, e) => e.data?.code !== "NOT_FOUND" && n < 2 });
   const meta = trpc.meta.useQuery();
   const utils = trpc.useUtils();
   const done = { onSuccess: () => utils.get.invalidate() };
@@ -67,18 +67,22 @@ export default function Pact() {
       <p className="goal">{p.goal}</p>
       {p.epitaph && <p className="epitaph">“{p.epitaph}”</p>}
     </section> : <section className="pledge">
-      <h1>{p.name} will {p.goal}.</h1>
-      <p className="cost">Trading in <Given>{p.price}</Given></p>
+      <p className="number">Resolution #{p.number} of 2027</p>
+      <h1>{p.name} will {bare(p.goal)}.</h1>
+      <p className="cost">Trading in <Given>{bare(p.price)}</Given></p>
       {p.ending === "recommitted" && <p><strong>Recommitted on Quitter’s Day.</strong></p>}
       {p.ending === "shrunk" && <p><strong>Shrunk on Quitter’s Day.</strong> The first version was “{p.firstGoal}”.</p>}
     </section>}
 
     <div className="row">
-      <p className="count">{p.hitCount} {p.hitCount === 1 ? "hit" : "hits"}</p>
+      {p.hitCount > 0 && <p className="count">{p.hitCount} {p.hitCount === 1 ? "hit" : "hits"}</p>}
       {!owner && <button disabled={p.nodded || nod.isPending} onClick={() => nod.mutate({ slug, nodKey: browserKey() })}>{p.nodded ? "Nodded" : "Give a free nod"}</button>}
       <ShareCard data={p} />
       <CopyButton text={`${location.origin}/r/${slug}`} label="Copy link" />
     </div>
+
+    {owner && !buried && <Tell p={p} />}
+    {!buried && now < m.start && <Countdown p={p} days={Math.ceil((m.start - now) / DAY)} owner={owner} />}
 
     {inGroup && !buried && now < m.end && <Reminders role={owner ? "owner" : "witness"} name={p.name} slug={slug} m={m} />}
     {owner && <Owner p={p} m={m} token={who.ownerToken!} />}
@@ -126,13 +130,56 @@ export default function Pact() {
     </section>}
 
     {!owner && <p>
-      {report.isSuccess ? "Reported." : <button className="quiet" onClick={() => report.mutate({ slug, reporterKey: browserKey() })}>Report this page</button>}
+      {report.isSuccess ? "Reported." : <button className="quiet" onClick={() => report.mutate({ slug })}>Report this page</button>}
     </p>}
   </Page>;
 }
 
 type Data = inferRouterOutputs<AppRouter>["get"];
 type Meta = inferRouterOutputs<AppRouter>["meta"];
+
+const lower = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+
+/** The moment to get the word out: what friends will see, and the message already written. */
+function Tell({ p }: { p: Data }) {
+  const [fresh] = useState(() => { try { return sessionStorage.getItem("rwf.fresh") === p.slug; } catch { return false; } });
+  const page = `${location.origin}/r/${p.slug}`;
+  const needsFriends = p.witnesses.length < 2;
+  const invite = needsFriends ? `${location.origin}/join/${p.slug}#${p.inviteCode}` : page;
+  const words = `I’m going to ${lower(bare(p.goal))} in 2027 and trading in ${lower(bare(p.price))}.`;
+  const post = `https://twitter.com/intent/tweet?${new URLSearchParams({ text: `${words} What would you trade?`, url: page })}`;
+  const sms = `sms:?&body=${encodeURIComponent(`${words} ${needsFriends ? "Be one of my two friends on it" : "Come cheer me on"}: ${invite}`)}`;
+  return <section className="panel">
+    <h2>{fresh ? "Locked in. Now tell someone." : needsFriends ? "Invite two friends" : "Tell people"}</h2>
+    <img className="preview" src={`/og/${p.slug}.png?v=${p.price.length}-${p.goal.length}`} width={1200} height={630} alt={`Preview of your link: ${words}`} />
+    <div className="row">
+      <a className="button primary" href={sms}>Text a friend</a>
+      <a className="button" href={post} target="_blank" rel="noreferrer">Post on X</a>
+      <CopyButton text={invite} label={needsFriends ? "Copy invite link" : "Copy link"} />
+    </div>
+  </section>;
+}
+
+const TAKES = { fair: "Fair trade", easy: "Too easy", doomed: "No way you last" } as const;
+
+/** Something to do before January: one tap on the trade. */
+function Countdown({ p, days, owner }: { p: Data; days: number; owner: boolean }) {
+  const utils = trpc.useUtils();
+  const take = trpc.take.useMutation({ onSuccess: () => utils.get.invalidate() });
+  const total = p.takes.fair + p.takes.easy + p.takes.doomed;
+  const voting = !owner && !p.myTake;
+  return <section className="countdown">
+    <h2>Starts in {days} {days === 1 ? "day" : "days"}</h2>
+    {voting && <>
+      <p>What do you think of {p.name}’s trade?</p>
+      <div className="row">{(Object.keys(TAKES) as (keyof typeof TAKES)[]).map(k =>
+        <button key={k} disabled={take.isPending} onClick={() => take.mutate({ slug: p.slug, browserKey: browserKey(), take: k })}>{TAKES[k]}</button>)}</div>
+    </>}
+    {!voting && (total === 0 ? <p>No verdicts on the trade yet.</p> : <ul>{(Object.keys(TAKES) as (keyof typeof TAKES)[]).filter(k => p.takes[k]).map(k =>
+      <li key={k}><strong>{p.takes[k]}</strong> said “{TAKES[k]}”</li>)}</ul>)}
+    <Problem error={take.error} />
+  </section>;
+}
 
 function ShareCard({ data }: { data: CardData }) {
   const [busy, setBusy] = useState(false);
@@ -174,12 +221,6 @@ function Owner({ p, m, token }: { p: Data; m: Meta; token: string }) {
   const answer = (a: "yes" | "no" | "excuse") => checkIn.mutate({ slug: p.slug, ownerToken: token, answer: a, excuse: excuse ?? undefined });
 
   return <>
-    {!buried && p.witnesses.length < 2 && <section className="panel">
-      <h2>{p.witnesses.length ? "Room for one more friend" : "Invite two friends"}</h2>
-      <p>Send this to the people who will cheer you on and keep you honest.</p>
-      <CopyButton primary text={`${location.origin}/join/${p.slug}#${p.inviteCode}`} label="Copy invite link" />
-    </section>}
-
     {!buried && called && <section className="panel">
       <h2>A friend thinks you can do better</h2>
       <form onSubmit={e => { e.preventDefault(); rewrite.mutate({ slug: p.slug, ownerToken: token, price }); }}>

@@ -23,6 +23,12 @@ export const SEASON_PASS = { label: "Season pass", cents: 1200, blurb: "Everythi
 export const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 export const cheersLabel = (n: number) => `${n} ${n === 1 ? "Cheer" : "Cheers"}`;
 
+/** Links and handles are what spammers are after, so no field takes them. */
+export const hasLink = (s: string) => /https?:|www\.|@\w|\b[a-z0-9-]+\.(com|net|org|io|co|xyz|ru|cn|app|ly|me|info|biz|shop|link|site|online|top|gg|ai)\b/i.test(s);
+export const NO_LINKS = "No links or handles, please.";
+/** Drops a closing full stop, so sentences built around the words do not end in two. */
+export const bare = (s: string) => s.replace(/[\s.!]+$/, "");
+
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 
 const VAGUE_GOALS = ["get fit", "be better", "get healthy", "be healthier", "lose weight", "be happier", "be more productive", "save money", "read more", "work out more", "exercise more", "eat better", "be present", "get in shape"];
@@ -30,6 +36,7 @@ const NOT_A_PRICE = ["nothing", "time", "effort", "willpower", "energy", "lazine
 
 /** Returns a reason the goal is rejected, or null. */
 export function goalProblem(goal: string): string | null {
+  if (hasLink(goal)) return NO_LINKS;
   const g = clean(goal);
   if (VAGUE_GOALS.includes(g)) return "Love it. Now make it something you can check off, like “lift on Monday and Thursday”.";
   if (g.split(" ").length < 3) return "Tell us a little more, in at least three words.";
@@ -38,6 +45,7 @@ export function goalProblem(goal: string): string | null {
 
 /** Returns a reason the price is rejected, or null. */
 export function priceProblem(price: string, goal: string): string | null {
+  if (hasLink(price)) return NO_LINKS;
   const p = clean(price);
   if (NOT_A_PRICE.includes(p.replace(/^(my |the |some |all )/, ""))) return "Pick something you will actually miss, like “Saturday sleep-ins”.";
   if (p.split(" ").length < 2) return "A bit more detail helps. “Saturday sleep-ins” beats “sleep”.";

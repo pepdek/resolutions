@@ -129,6 +129,8 @@ export const pacts = sqliteTable("pacts", {
   hitCount: integer("hitCount").default(0).notNull(),
   hasPass: integer("hasPass", { mode: "boolean" }).default(false).notNull(),
   isExample: integer("isExample", { mode: "boolean" }).default(false).notNull(),
+  /** Taken down by the site's owner. */
+  hidden: integer("hidden", { mode: "boolean" }).default(false).notNull(),
   createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
 }, t => ({ wallIdx: index("pacts_wall_idx").on(t.isPublic, t.hitCount) }));
 
@@ -176,6 +178,20 @@ export const flags = sqliteTable("flags", {
   pactId: integer("pactId").notNull(),
   reporterKey: text("reporterKey").notNull(),
 }, t => ({ flagIdx: uniqueIndex("flag_once_idx").on(t.pactId, t.reporterKey) }));
+
+/** One-tap verdicts on a trade, left before the season starts. */
+export const takes = sqliteTable("takes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  browserKey: text("browserKey").notNull(),
+  take: text("take", { enum: ["fair", "easy", "doomed"] }).notNull(),
+}, t => ({ takeIdx: uniqueIndex("take_once_idx").on(t.pactId, t.browserKey) }));
+
+/** Counters that slow down spam. Keys hold a hash of the network address, never the address. */
+export const limits = sqliteTable("limits", {
+  key: text("key").primaryKey(),
+  n: integer("n").default(1).notNull(),
+});
 
 /** Cheers balance for one browser. The key is a secret only that browser holds. */
 export const wallets = sqliteTable("wallets", {

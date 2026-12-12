@@ -2,7 +2,7 @@ import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { calendarFile, wallMarkdown } from "./feeds";
 import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
-import { renderSharePage } from "./shareMeta";
+import { previewImage, renderSharePage } from "./shareMeta";
 
 const APEX = "resolutionswithfriends.com";
 const REDIRECT_HOSTS = new Set([`www.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
@@ -15,13 +15,16 @@ export default {
     }
     if (url.pathname === "/api/health") return Response.json({ status: "ok" });
     if (url.pathname.startsWith("/api/trpc/")) {
-      return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({ origin: url.origin }) });
+      return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({ origin: url.origin, ip: request.headers.get("CF-Connecting-IP") ?? "local" }) });
     }
     if (url.pathname === "/api/stripe" && request.method === "POST") return stripeWebhook(request);
     if (url.pathname === "/wall.md") return wallMarkdown();
     const cal = url.pathname.match(/^\/cal\/([A-Za-z0-9_-]{6,20})\/(owner|witness)\.ics$/);
     if (cal) return calendarFile(cal[1], cal[2] as "owner" | "witness");
-    const share = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,32})\/?$/);
+    const og = url.pathname.match(/^\/og\/([A-Za-z0-9_-]{4,32})\.png$/);
+    if (og) return (await previewImage(og[1])) ?? env.ASSETS.fetch(new URL("/og.png", url));
+    // Invite links are what gets texted, so they carry the same preview.
+    const share = url.pathname.match(/^\/(?:r|join)\/([A-Za-z0-9_-]{4,32})\/?$/);
     if (share) {
       const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));
       if (page) return page;

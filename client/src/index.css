@@ -151,3 +151,6 @@ main.wide, main.wide ~ footer, header:has(+ main.wide) { max-width: 1200px; }
 @media (min-width: 640px) { .shelf { grid-template-columns: repeat(3, 1fr); } }
 dt { font-weight: 700; }
 dd { margin: 0 0 16px; }
+.number { color: var(--text-muted); margin: 0 0 8px; }
+.preview { display: block; width: 100%; height: auto; border: 1px solid var(--line); margin: 0 0 16px; }
+.countdown ul { padding: 0; list-style: none; }

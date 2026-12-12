@@ -18,3 +18,7 @@ Never set `DEMO_PAYMENTS` in production.
 
 Deploys run through Cloudflare Workers Builds: build with `pnpm build`, then
 `npx wrangler d1 migrations apply resolutions --remote && npx wrangler deploy`.
+
+## Taking pages down
+
+Add a secret named `ADMIN_KEY` (16 characters or more) in Cloudflare, then open `/admin#that-key`. Hiding a page removes it from the wall, the Markdown feed and link previews.

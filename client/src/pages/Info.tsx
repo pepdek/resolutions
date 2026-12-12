@@ -3,7 +3,7 @@ import { Page } from "@/ui";
 
 export const Privacy = () => <Page title="Privacy">
   <h1>Privacy</h1>
-  <p>The site stores what you type: your first name, your resolution and trade, friends’ names, check-ins, excuses, votes and roasts. There are no accounts, emails or passwords.</p>
+  <p>The site stores what you type: your first name, your resolution and trade, friends’ names, check-ins, excuses, votes and roasts. There are no accounts, emails or passwords. To stop spam, it also keeps a scrambled form of your network address next to a count of what was sent from it.</p>
   <p>Anyone with a resolution’s link can read its page. Turning off “public wall” removes it from the wall only, so do not type anything you would not want forwarded.</p>
   <p>Your browser keeps private keys so the site knows which resolution is yours. Card payments run through Stripe, and card numbers never reach this site.</p>
   <p>To have a page deleted, email hello@resolutionswithfriends.com with its link.</p>

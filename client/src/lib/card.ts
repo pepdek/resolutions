@@ -1,5 +1,5 @@
 /** Draws the 1080x1350 share image in the browser. */
-export type CardData = { name: string; goal: string; price: string; ending: string | null; epitaph: string | null; hitCount: number };
+export type CardData = { name: string; goal: string; price: string; ending: string | null; epitaph: string | null; hitCount: number; number?: number };
 
 const INK = "#101636", PAPER = "#EEF2F8", BLUE = "#2438D6", MUTED = "#414B6B";
 const DISPLAY = "'Alfa Slab One', serif", BODY = "'Atkinson Hyperlegible', sans-serif";
@@ -46,7 +46,8 @@ export async function drawCard(d: CardData): Promise<Blob> {
   } else {
     c.fillStyle = PAPER; c.fillRect(0, 0, 1080, 1350);
     c.fillStyle = INK;
-    let y = block(c, `${d.name} will`, 90, 100, 900, 48, BODY).end + 16;
+    if (d.number) { c.fillStyle = MUTED; block(c, `Resolution #${d.number} of 2027`, 90, 70, 900, 40, BODY); c.fillStyle = INK; }
+    let y = block(c, `${d.name} will`, 90, 150, 900, 48, BODY).end + 16;
     const size = d.goal.length > 50 ? 76 : 96;
     y = block(c, d.goal, 90, y, 900, size, DISPLAY).end + 70;
     c.fillStyle = MUTED;
