@@ -91,3 +91,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .wall li:first-child .goal { font-size: 1.75rem; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } button:active { transform: none; } }
+
+.prompt { white-space: pre-wrap; font: 400 1rem/1.5 var(--body); margin: 0 0 16px; }
+.files { margin-top: 64px; }
+.files a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }

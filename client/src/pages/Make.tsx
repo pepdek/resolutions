@@ -5,13 +5,21 @@ import { trpc } from "@/lib/trpc";
 import { mine, saveOwner } from "@/lib/me";
 import { Given, Page, Problem } from "@/ui";
 
+/** An assistant can hand over a filled-in form. The values sit after #, so they never reach server logs. */
+function prefill() {
+  const q = new URLSearchParams(location.hash.slice(1));
+  const get = (k: string, max: number) => (q.get(k) ?? "").slice(0, max);
+  return { name: get("name", 40), goal: get("goal", 100), price: get("price", 100) };
+}
+
 export default function Make() {
+  const [given] = useState(prefill);
   const [, go] = useLocation();
-  const [name, setName] = useState("");
-  const [goal, setGoal] = useState("");
-  const [price, setPrice] = useState("");
+  const [name, setName] = useState(given.name);
+  const [goal, setGoal] = useState(given.goal);
+  const [price, setPrice] = useState(given.price);
   const [isPublic, setPublic] = useState(true);
-  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [touched, setTouched] = useState<Record<string, boolean>>({ goal: !!given.goal, price: !!given.price });
   const create = trpc.create.useMutation({ onSuccess: r => { saveOwner(r.slug, r.ownerToken); go(`/r/${r.slug}`); } });
   const existing = mine();
 

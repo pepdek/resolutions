@@ -21,7 +21,7 @@ export function Page({ title, children, wide }: { title: string; children: React
     <main className={wide ? "wide" : undefined}>{children}</main>
     <footer>
       <p>One resolution each. Choose well.</p>
-      <p><Link href="/privacy">Privacy</Link> <Link href="/terms">Terms and refunds</Link></p>
+      <p><Link href="/agent">For your agent</Link> <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms and refunds</Link></p>
     </footer>
   </>;
 }

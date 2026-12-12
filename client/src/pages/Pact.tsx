@@ -3,6 +3,7 @@ import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { useParams } from "wouter";
 import { CHECKIN_DELAY, DAY, PRODUCTS, price$, type Sku } from "../../../shared/rules";
+import { googleLink, type Role } from "../../../shared/calendar";
 import { trpc } from "@/lib/trpc";
 import { browserKey, ownerToken, saveOwner, witnessToken } from "@/lib/me";
 import { drawCard, type CardData } from "@/lib/card";
@@ -68,6 +69,7 @@ export default function Pact() {
       <CopyButton text={`${location.origin}/r/${slug}`} label="Copy link" />
     </div>
 
+    {inGroup && !buried && now < m.end && <Reminders role={owner ? "owner" : "witness"} name={p.name} slug={slug} m={m} />}
     {owner && <Owner p={p} m={m} token={who.ownerToken!} />}
     {witness && !buried && <Bs slug={slug} token={who.witnessToken!} mine={p.witnesses.find(w => w.id === p.myWitnessId)?.bs ?? null} />}
 
@@ -221,6 +223,17 @@ function Owner({ p, m, token }: { p: Data; m: Meta; token: string }) {
       <CopyButton text={`${location.origin}/r/${p.slug}#key=${token}`} label="Copy my private link" />
     </section>
   </>;
+}
+
+function Reminders({ role, name, slug, m }: { role: Role; name: string; slug: string; m: Meta }) {
+  return <section className="panel">
+    <h2>{role === "owner" ? "Get reminded" : "Remember to judge"}</h2>
+    <p>A weekly 6pm calendar entry until February 15. No email needed.</p>
+    <div className="row">
+      <a className="button primary" href={`/cal/${slug}/${role}.ics`}>Add to Apple or Outlook</a>
+      <a className="button" href={googleLink(role, name, slug, m)} target="_blank" rel="noreferrer">Add to Google Calendar</a>
+    </div>
+  </section>;
 }
 
 function Remove({ slug, token, id, name }: { slug: string; token: string; id: number; name: string }) {

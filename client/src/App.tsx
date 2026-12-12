@@ -1,4 +1,5 @@
 import { Route, Switch } from "wouter";
+import Agent from "./pages/Agent";
 import Home from "./pages/Home";
 import Join from "./pages/Join";
 import Make from "./pages/Make";
@@ -13,6 +14,7 @@ export default function App() {
     <Route path="/wall" component={Wall} />
     <Route path="/join/:slug" component={Join} />
     <Route path="/r/:slug" component={Pact} />
+    <Route path="/agent" component={Agent} />
     <Route path="/privacy" component={Privacy} />
     <Route path="/terms" component={Terms} />
     <Route component={NotFound} />

@@ -1,4 +1,5 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
+import { calendarFile, wallMarkdown } from "./feeds";
 import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
 import { renderSharePage } from "./shareMeta";
@@ -17,6 +18,9 @@ export default {
       return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({ origin: url.origin }) });
     }
     if (url.pathname === "/api/stripe" && request.method === "POST") return stripeWebhook(request);
+    if (url.pathname === "/wall.md") return wallMarkdown();
+    const cal = url.pathname.match(/^\/cal\/([A-Za-z0-9_-]{6,20})\/(owner|witness)\.ics$/);
+    if (cal) return calendarFile(cal[1], cal[2] as "owner" | "witness");
     const share = url.pathname.match(/^\/r\/([A-Za-z0-9_-]{4,32})\/?$/);
     if (share) {
       const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));
