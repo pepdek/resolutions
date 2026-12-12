@@ -1,6 +1,6 @@
 # Resolutions With Friends
 
-> A New Year's resolution site with one rule: each person gets one resolution and names what they give up for it. Two friends witness it, can call BS on the price, and vote on excuses.
+> A New Year's resolution site with one rule: each person gets one resolution and says what they will trade for it. Two friends cheer them on, can nudge them, and vote on excuses.
 
 - [Instructions for AI assistants](https://resolutionswithfriends.com/agent.md): how to help someone write theirs
 - [The wall](https://resolutionswithfriends.com/wall.md): public resolutions, most hits first

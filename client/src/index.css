@@ -117,7 +117,7 @@ main.wide, main.wide ~ footer, header:has(+ main.wide) { max-width: 1200px; }
 .will { display: block; }
 .will small { display: block; margin-top: 4px; font-size: 0.875rem; color: var(--text-muted); }
 .gives { font: 400 1.25rem/1.3 var(--display); }
-.gives::before { content: "Giving up"; display: block; font: 400 0.875rem/1.5 var(--body); color: var(--text-muted); }
+.gives::before { content: "Trading in"; display: block; font: 400 0.875rem/1.5 var(--body); color: var(--text-muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 760px) {
   .ledger-head, .ledger a { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; padding: 20px 32px; }
@@ -144,3 +144,10 @@ main.wide, main.wide ~ footer, header:has(+ main.wide) { max-width: 1200px; }
 
 .pledge h1 { font-size: clamp(2.25rem, 8vw, 3.5rem); }
 .cost { font-size: 2rem; }
+
+.shelf { display: grid; gap: 32px; margin: 0 0 32px; }
+.shelf li { background: var(--surface); box-shadow: 8px 8px 0 var(--text); padding: 24px 20px; margin: 0; display: grid; gap: 8px; }
+.shelf h2, .shelf p { margin: 0; }
+@media (min-width: 640px) { .shelf { grid-template-columns: repeat(3, 1fr); } }
+dt { font-weight: 700; }
+dd { margin: 0 0 16px; }

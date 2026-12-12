@@ -50,7 +50,7 @@ export async function drawCard(d: CardData): Promise<Blob> {
     const size = d.goal.length > 50 ? 76 : 96;
     y = block(c, d.goal, 90, y, 900, size, DISPLAY).end + 70;
     c.fillStyle = MUTED;
-    y = block(c, "and is giving up", 90, y, 900, 48, BODY).end + 24;
+    y = block(c, "and is trading in", 90, y, 900, 48, BODY).end + 24;
     c.fillStyle = INK;
     const price = block(c, d.price, 90, y, 900, 76, DISPLAY);
     c.strokeStyle = BLUE; c.lineWidth = 9; c.lineCap = "round";
@@ -59,7 +59,7 @@ export async function drawCard(d: CardData): Promise<Blob> {
       c.beginPath(); c.moveTo(78, ly + 8); c.quadraticCurveTo(90 + w / 2, ly - 16, 104 + w, ly + 2); c.stroke();
     });
     c.fillStyle = INK;
-    block(c, "Think that’s real? Call it.", 90, 1160, 900, 48, DISPLAY);
+    block(c, "Come cheer them on.", 90, 1160, 900, 48, DISPLAY);
     c.fillStyle = MUTED;
     block(c, "resolutionswithfriends.com", 90, 1250, 900, 40, BODY);
   }

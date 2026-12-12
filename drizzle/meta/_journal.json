@@ -22,6 +22,13 @@
       "when": 1797068053862,
       "tag": "0003_examples_flag",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797094524017,
+      "tag": "0005_wallets",
+      "breakpoints": true
     }
   ]
 }

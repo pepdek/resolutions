@@ -177,6 +177,12 @@ export const flags = sqliteTable("flags", {
   reporterKey: text("reporterKey").notNull(),
 }, t => ({ flagIdx: uniqueIndex("flag_once_idx").on(t.pactId, t.reporterKey) }));
 
+/** Cheers balance for one browser. The key is a secret only that browser holds. */
+export const wallets = sqliteTable("wallets", {
+  keyHash: text("keyHash").primaryKey(),
+  balance: integer("balance").default(0).notNull(),
+});
+
 export const orders = sqliteTable("orders", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   sessionId: text("sessionId").notNull().unique(),

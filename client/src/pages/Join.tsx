@@ -11,21 +11,21 @@ export default function Join() {
   const [code] = useState(() => location.hash.slice(1));
   const pact = trpc.get.useQuery({ slug });
   const join = trpc.join.useMutation({ onSuccess: r => { saveWitness(slug, r.witnessToken); go(`/r/${slug}`); } });
-  if (witnessToken(slug)) return <Page title="You are a witness">
-    <h1>You are already a witness.</h1>
+  if (witnessToken(slug)) return <Page title="You are in">
+    <h1>You are already in.</h1>
     <button className="primary" onClick={() => go(`/r/${slug}`)}>Open it</button>
   </Page>;
   const p = pact.data;
-  return <Page title="Be a witness">
+  return <Page title="Join a friend">
     <Problem error={pact.error} />
     {p && <>
-      <h1>{p.name} wants you as a witness.</h1>
-      <p className="example">“I will {p.goal}. I am giving up <Given>{p.price}</Given>.”</p>
-      <p>You read the price, call BS if it sounds cheap, and vote on excuses. You do not need a resolution of your own.</p>
+      <h1>{p.name} wants you in their corner.</h1>
+      <p className="example">“I will {p.goal}. I will trade in <Given>{p.price}</Given>.”</p>
+      <p>Cheer them on, nudge them if the trade sounds too easy, and vote on excuses. You do not need a resolution of your own.</p>
       <form onSubmit={e => { e.preventDefault(); join.mutate({ slug, code, name }); }}>
         <label>Your first name<input required maxLength={40} autoComplete="given-name" value={name} onChange={e => setName(e.target.value)} /></label>
         <Problem error={join.error} />
-        <button className="primary" disabled={join.isPending}>{join.isPending ? "Taking the seat…" : "Take the witness seat"}</button>
+        <button className="primary" disabled={join.isPending}>{join.isPending ? "Joining…" : "I am in"}</button>
       </form>
     </>}
   </Page>;

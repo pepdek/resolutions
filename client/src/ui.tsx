@@ -15,12 +15,13 @@ export function Page({ title, children, wide }: { title: string; children: React
       <Link href="/" className="brand">Resolutions With Friends</Link>
       <nav>
         {nav("/wall", "Wall")}
+        {nav("/store", "Store")}
         {slug ? nav(`/r/${slug}`, "Mine") : here !== "/" && nav("/make", "Make yours")}
       </nav>
     </header>
     <main className={wide ? "wide" : undefined}>{children}</main>
     <footer>
-      <p>One resolution each. Choose well.</p>
+      <p>One resolution each. Good friends included.</p>
       <p><Link href="/agent">For your agent</Link> <Link href="/privacy">Privacy</Link> <Link href="/terms">Terms and refunds</Link></p>
     </footer>
   </>;
@@ -44,13 +45,13 @@ export type WallRow = { slug: string; name: string; goal: string; price: string;
 /** A two-column ledger: what they will do, what it costs them. */
 export function Board({ rows }: { rows: WallRow[] }) {
   return <div className="ledger">
-    <p className="ledger-head" aria-hidden="true"><span>I will</span><span>Giving up</span></p>
+    <p className="ledger-head" aria-hidden="true"><span>I will</span><span>Trading in</span></p>
     <ul>{rows.map(r => <li key={r.slug}>
       <Link href={`/r/${r.slug}`}>
         <span className="will">{r.goal}
-          <small>{r.isExample ? "Example" : `${r.name}${r.ending === "buried" ? ", buried" : ""}, ${r.hitCount} ${r.hitCount === 1 ? "hit" : "hits"}`}</small>
+          {!r.isExample && <small>{`${r.name}${r.ending === "buried" ? ", buried" : ""}, ${r.hitCount} ${r.hitCount === 1 ? "hit" : "hits"}`}</small>}
         </span>
-        <span className="gives"><span className="sr">Giving up </span>{r.price}</span>
+        <span className="gives"><span className="sr">Trading in </span>{r.price}</span>
       </Link>
     </li>)}</ul>
   </div>;

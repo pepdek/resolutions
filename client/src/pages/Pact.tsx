@@ -2,10 +2,10 @@ import { useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { Link, useParams } from "wouter";
-import { CHECKIN_DELAY, DAY, PRODUCTS, price$, type Sku } from "../../../shared/rules";
+import { CHECKIN_DELAY, DAY, ITEMS, SEASON_PASS, cheersLabel, dollars, type Item } from "../../../shared/rules";
 import { googleLink, type Role } from "../../../shared/calendar";
 import { trpc } from "@/lib/trpc";
-import { browserKey, ownerToken, saveOwner, witnessToken } from "@/lib/me";
+import { browserKey, ownerToken, saveOwner, walletKey, witnessToken } from "@/lib/me";
 import { drawCard, type CardData } from "@/lib/card";
 import { CopyButton, Given, Page, Problem } from "@/ui";
 
@@ -31,7 +31,9 @@ export default function Pact() {
 
   const nod = trpc.nod.useMutation(done);
   const removeHit = trpc.removeHit.useMutation(done);
-  const buy = trpc.buy.useMutation({ onSuccess: r => { if (r.url) location.href = r.url; else utils.get.invalidate(); } });
+  const sending = trpc.send.useMutation({ onSuccess: () => { utils.get.invalidate(); utils.wallet.invalidate(); } });
+  const pass = trpc.buyPass.useMutation({ onSuccess: r => { if (r.url) location.href = r.url; else utils.get.invalidate(); } });
+  const wallet = trpc.wallet.useQuery({ walletKey: walletKey() });
   const report = trpc.report.useMutation(done);
 
   const p = pact.data, m = meta.data;
@@ -40,12 +42,12 @@ export default function Pact() {
     {!pact.error && !meta.error && <p>Loading…</p>}
   </Page>;
 
-  if (p.isExample) return <Page title={`Example: ${p.goal}`}>
+  if (p.isExample) return <Page title={`Idea: ${p.goal}`}>
     <section className="pledge">
       <h1>I will {p.goal}.</h1>
-      <p className="cost">Giving up <Given>{p.price}</Given></p>
+      <p className="cost">Trading in <Given>{p.price}</Given></p>
     </section>
-    <p>This is an example, not a real person.</p>
+    <p>This is an idea to borrow, not a real person.</p>
     <Link className="button primary" href={`/make#${new URLSearchParams({ goal: p.goal, price: p.price }).toString().replaceAll("+", "%20")}`}>Steal this one</Link>
   </Page>;
 
@@ -54,9 +56,9 @@ export default function Pact() {
   const inGroup = owner || witness;
   const now = Date.now();
   const onSale = m.payments !== "off" || (p.hasPass && inGroup);
-  const send = (sku: Sku, extra: { note?: string; weekId?: number } = {}) =>
-    buy.mutate({ slug, sku, ...who, ...extra, fromName: p.witnesses.find(w => w.id === p.myWitnessId)?.name ?? (owner ? p.name : undefined) });
-  const cost = (sku: Sku) => (p.hasPass && inGroup ? "free" : price$(sku));
+  const send = (item: Item, extra: { note?: string; weekId?: number } = {}) =>
+    sending.mutate({ slug, item, walletKey: walletKey(), ...who, ...extra, fromName: p.witnesses.find(w => w.id === p.myWitnessId)?.name ?? (owner ? p.name : undefined) });
+  const cost = (item: Item) => (p.hasPass && inGroup ? "free" : cheersLabel(ITEMS[item].cheers));
 
   return <Page title={`${p.name}: ${p.goal}`}>
     {buried ? <section className="grave">
@@ -66,7 +68,7 @@ export default function Pact() {
       {p.epitaph && <p className="epitaph">“{p.epitaph}”</p>}
     </section> : <section className="pledge">
       <h1>{p.name} will {p.goal}.</h1>
-      <p className="cost">Giving up <Given>{p.price}</Given></p>
+      <p className="cost">Trading in <Given>{p.price}</Given></p>
       {p.ending === "recommitted" && <p><strong>Recommitted on Quitter’s Day.</strong></p>}
       {p.ending === "shrunk" && <p><strong>Shrunk on Quitter’s Day.</strong> The first version was “{p.firstGoal}”.</p>}
     </section>}
@@ -83,10 +85,10 @@ export default function Pact() {
     {witness && !buried && <Bs slug={slug} token={who.witnessToken!} mine={p.witnesses.find(w => w.id === p.myWitnessId)?.bs ?? null} />}
 
     <section>
-      <h2>Witnesses</h2>
-      {p.witnesses.length === 0 && <p>Nobody is watching yet.</p>}
+      <h2>Friends on this one</h2>
+      {p.witnesses.length === 0 && <p>No friends on board yet.</p>}
       <ul>{p.witnesses.map(w => <li key={w.id}>
-        <strong>{w.name}</strong>{w.bs ? <span className="bs"> calls BS: {w.bs}</span> : " is watching."}
+        <strong>{w.name}</strong>{w.bs ? <span className="bs"> says: {w.bs}</span> : " is in your corner."}
         {owner && <Remove slug={slug} token={who.ownerToken!} id={w.id} name={w.name} />}
       </li>)}</ul>
     </section>
@@ -94,10 +96,10 @@ export default function Pact() {
     {p.weeks.length > 0 && <section>
       <h2>The record</h2>
       <ul>{p.weeks.map(w => <li key={w.id}>
-        <p><strong>Week of {date(m.start + w.week * 7 * DAY)}.</strong> {w.answer === "yes" ? "Paid." : w.answer === "no" ? "Did not pay." : <>Excuse: “{w.excuse}”</>}</p>
-        {w.verdict && <p>{w.vetoed ? "Vetoed into acceptance. Money talks." : w.verdict === "accepted" ? "Excuse accepted." : w.verdict === "rejected" ? "Excuse rejected." : "Waiting on the witnesses."}</p>}
+        <p><strong>Week of {date(m.start + w.week * 7 * DAY)}.</strong> {w.answer === "yes" ? "Made it." : w.answer === "no" ? "Missed it." : <>Excuse: “{w.excuse}”</>}</p>
+        {w.verdict && <p>{w.vetoed ? "A friend gave a free pass." : w.verdict === "accepted" ? "Excuse accepted." : w.verdict === "rejected" ? "Excuse rejected." : "Waiting on your friends."}</p>}
         {witness && w.verdict === "open" && w.myVote === null && <Vote slug={slug} token={who.witnessToken!} weekId={w.id} />}
-        {inGroup && w.verdict === "rejected" && onSale && <button disabled={buy.isPending} onClick={() => send("veto", { weekId: w.id })}>Veto the verdict ({cost("veto")})</button>}
+        {inGroup && w.verdict === "rejected" && onSale && <button disabled={sending.isPending} onClick={() => send("veto", { weekId: w.id })}>Give a free pass ({cost("veto")})</button>}
       </li>)}</ul>
     </section>}
 
@@ -105,17 +107,18 @@ export default function Pact() {
       <h2>Hits</h2>
       {onSale && <>
         <div className="row">
-          {(["clap", "horn"] as const).map(sku => <button key={sku} disabled={buy.isPending} onClick={() => send(sku)}>{PRODUCTS[sku].label} ({cost(sku)})</button>)}
+          {(["clap", "horn"] as const).map(item => <button key={item} disabled={sending.isPending} onClick={() => send(item)}>{ITEMS[item].label} ({cost(item)})</button>)}
         </div>
-        {inGroup && <Roast cost={cost("roast")} busy={buy.isPending} send={note => send("roast", { note })} />}
+        {inGroup && <Roast cost={cost("roast")} busy={sending.isPending} send={note => send("roast", { note })} />}
         {inGroup && !p.hasPass && <div className="pass">
-          <p>{PRODUCTS.pass.blurb}</p>
-          <button disabled={buy.isPending} onClick={() => send("pass")}>Buy the season pass ({price$("pass")})</button>
+          <p>{SEASON_PASS.blurb}</p>
+          <button disabled={pass.isPending} onClick={() => pass.mutate({ slug, ...who })}>Buy the season pass ({dollars(SEASON_PASS.cents)})</button>
         </div>}
         {p.hasPass && <p>This group has a season pass.</p>}
         {m.payments === "demo" && <p className="note">Test mode. Nothing is charged.</p>}
       </>}
-      <Problem error={buy.error} />
+      {!p.hasPass && <p>You have {cheersLabel(wallet.data?.balance ?? 0)}. <Link href="/store">Get more in the store</Link></p>}
+      <Problem error={sending.error ?? pass.error} />
       <ul>{p.hits.map(h => <li key={h.id} className={h.kind === "horn" ? "horn" : undefined}>
         {h.fromName} {HIT_TEXT[h.kind]}{h.note ? <>: “{h.note}”</> : "."}
         {owner && h.kind === "roast" && <> <button className="quiet" onClick={() => removeHit.mutate({ slug, ownerToken: who.ownerToken!, hitId: h.id })}>Delete</button></>}
@@ -172,28 +175,28 @@ function Owner({ p, m, token }: { p: Data; m: Meta; token: string }) {
 
   return <>
     {!buried && p.witnesses.length < 2 && <section className="panel">
-      <h2>{p.witnesses.length ? "One witness seat left" : "Pick your two witnesses"}</h2>
-      <p>Send this to people who know your excuses.</p>
-      <CopyButton primary text={`${location.origin}/join/${p.slug}#${p.inviteCode}`} label="Copy witness invite" />
+      <h2>{p.witnesses.length ? "Room for one more friend" : "Invite two friends"}</h2>
+      <p>Send this to the people who will cheer you on and keep you honest.</p>
+      <CopyButton primary text={`${location.origin}/join/${p.slug}#${p.inviteCode}`} label="Copy invite link" />
     </section>}
 
     {!buried && called && <section className="panel">
-      <h2>Your price was called</h2>
+      <h2>A friend thinks you can do better</h2>
       <form onSubmit={e => { e.preventDefault(); rewrite.mutate({ slug: p.slug, ownerToken: token, price }); }}>
-        <label>A price that hurts<input required maxLength={100} value={price} onChange={e => setPrice(e.target.value)} /></label>
+        <label>A trade you will really feel<input required maxLength={100} value={price} onChange={e => setPrice(e.target.value)} /></label>
         <Problem error={rewrite.error} />
-        <button className="primary" disabled={rewrite.isPending}>Change the price</button>
+        <button className="primary" disabled={rewrite.isPending}>Update my trade</button>
       </form>
     </section>}
 
     {!buried && <section className="panel">
-      <h2>Did you pay the price this week?</h2>
+      <h2>Did you make your trade this week?</h2>
       {p.currentWeek === null ? <p>{Date.now() < m.start + CHECKIN_DELAY ? `The first check-in opens ${date(m.start + CHECKIN_DELAY)}.` : "The season is over."}</p>
         : p.answeredThisWeek ? <p>Answered. Next one opens {date(m.start + CHECKIN_DELAY + (p.currentWeek + 1) * 7 * DAY)}.</p>
         : <>
           <div className="row">
-            <button className="primary" disabled={checkIn.isPending} onClick={() => answer("yes")}>Yes, I paid</button>
-            <button disabled={checkIn.isPending} onClick={() => answer("no")}>No</button>
+            <button className="primary" disabled={checkIn.isPending} onClick={() => answer("yes")}>Yes, I did</button>
+            <button disabled={checkIn.isPending} onClick={() => answer("no")}>Not this week</button>
             <button aria-expanded={excuse !== null} onClick={() => setExcuse(excuse ?? "")}>I have an excuse</button>
           </div>
           {excuse !== null && <form onSubmit={e => { e.preventDefault(); answer("excuse"); }}>
@@ -214,7 +217,7 @@ function Owner({ p, m, token }: { p: Data; m: Meta; token: string }) {
     </section>}
     {!buried && (choice === "shrunk" && quitOpen && !p.ending) && <form className="panel" onSubmit={e => { e.preventDefault(); end.mutate({ slug: p.slug, ownerToken: token, choice: "shrunk", goal, price: newPrice }); }}>
       <label>The smaller version. I will<input required maxLength={100} value={goal} onChange={e => setGoal(e.target.value)} /></label>
-      <label>I am giving up<input required maxLength={100} value={newPrice} onChange={e => setNewPrice(e.target.value)} /></label>
+      <label>I will trade in<input required maxLength={100} value={newPrice} onChange={e => setNewPrice(e.target.value)} /></label>
       <button className="primary" disabled={end.isPending}>Shrink it</button>
     </form>}
     {!buried && choice === "buried" && <form className="panel" onSubmit={e => { e.preventDefault(); end.mutate({ slug: p.slug, ownerToken: token, choice: "buried", epitaph }); }}>
@@ -236,7 +239,7 @@ function Owner({ p, m, token }: { p: Data; m: Meta; token: string }) {
 
 function Reminders({ role, name, slug, m }: { role: Role; name: string; slug: string; m: Meta }) {
   return <section className="panel">
-    <h2>{role === "owner" ? "Get reminded" : "Remember to judge"}</h2>
+    <h2>{role === "owner" ? "Get reminded" : "Remember to check in on them"}</h2>
     <p>A weekly 6pm calendar entry until February 15. No email needed.</p>
     <div className="row">
       <a className="button primary" href={`/cal/${slug}/${role}.ics`}>Add to Apple or Outlook</a>
@@ -256,12 +259,12 @@ function Bs({ slug, token, mine }: { slug: string; token: string; mine: string |
   const utils = trpc.useUtils();
   const call = trpc.callBs.useMutation({ onSuccess: () => utils.get.invalidate() });
   const [reason, setReason] = useState("");
-  if (mine) return <p className="panel">You called BS. Waiting for a better price.</p>;
+  if (mine) return <p className="panel">Nudge sent. Waiting to hear back.</p>;
   return <form className="panel" onSubmit={e => { e.preventDefault(); call.mutate({ slug, witnessToken: token, reason }); }}>
-    <h2>Is that a real price?</h2>
-    <label>If not, say why<input required maxLength={140} value={reason} onChange={e => setReason(e.target.value)} placeholder="You never get up on Saturdays anyway" /></label>
+    <h2>Is that a real trade?</h2>
+    <label>Think they can do better? Say why<input required maxLength={140} value={reason} onChange={e => setReason(e.target.value)} placeholder="You never get up on Saturdays anyway" /></label>
     <Problem error={call.error} />
-    <button className="primary" disabled={call.isPending}>Call BS</button>
+    <button className="primary" disabled={call.isPending}>Send a nudge</button>
   </form>;
 }
 

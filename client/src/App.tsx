@@ -4,6 +4,7 @@ import Home from "./pages/Home";
 import Join from "./pages/Join";
 import Make from "./pages/Make";
 import Pact from "./pages/Pact";
+import Store from "./pages/Store";
 import Wall from "./pages/Wall";
 import { NotFound, Privacy, Terms } from "./pages/Info";
 
@@ -12,6 +13,7 @@ export default function App() {
     <Route path="/" component={Home} />
     <Route path="/make" component={Make} />
     <Route path="/wall" component={Wall} />
+    <Route path="/store" component={Store} />
     <Route path="/join/:slug" component={Join} />
     <Route path="/r/:slug" component={Pact} />
     <Route path="/agent" component={Agent} />

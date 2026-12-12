@@ -22,10 +22,10 @@ export function weekly(role: Role, name: string, url: string, t: Timing) {
   return {
     first: ymd(first),
     rule: `FREQ=WEEKLY;UNTIL=${ymd(t.end - DAY)}T235959`,
-    title: role === "owner" ? "Did you pay the price this week?" : `Judge ${name}’s week`,
+    title: role === "owner" ? "Did you make your trade this week?" : `Check in on ${name}`,
     details: role === "owner"
       ? `Answer yes, no, or bring an excuse: ${url}`
-      : `See whether ${name} paid up, and vote on any excuse: ${url}`,
+      : `See how ${name} is doing, and vote on any excuse: ${url}`,
   };
 }
 

@@ -1,12 +1,12 @@
 import { env } from "cloudflare:workers";
 import { createHash, randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { flags, hits, pacts, votes, weeks, witnesses } from "../drizzle/schema";
-import { goalProblem, priceProblem, timing, verdict, weekAt, WITNESS_SEATS, type Sku } from "../shared/rules";
-import { db, grant } from "./db";
+import { flags, hits, pacts, votes, wallets, weeks, witnesses } from "../drizzle/schema";
+import { goalProblem, priceProblem, timing, verdict, weekAt, WITNESS_SEATS, ITEMS } from "../shared/rules";
+import { db, deliver } from "./db";
 import { checkout, paymentsMode } from "./payments";
 import { publicProcedure, router } from "./trpc";
 
@@ -115,7 +115,7 @@ export const appRouter = router({
       if (input.code !== p.inviteCode) throw bad("That invite link is no longer good. Ask for a new one.");
       const taken = await db().select({ seat: witnesses.seat }).from(witnesses).where(eq(witnesses.pactId, p.id));
       const seat = Array.from({ length: WITNESS_SEATS }, (_, i) => i).find(i => !taken.some(t => t.seat === i));
-      if (seat === undefined) throw bad("Both witness seats are taken.");
+      if (seat === undefined) throw bad("They already have two friends on board.");
       const witnessToken = newToken();
       await db().insert(witnesses).values({ pactId: p.id, seat, name: input.name, tokenHash: hash(witnessToken) });
       return { witnessToken };
@@ -136,7 +136,7 @@ export const appRouter = router({
       const p = await getPact(input.slug);
       alive(p);
       const w = await findWitness(p.id, input.witnessToken);
-      if (!w) throw bad("Only a witness can call BS.");
+      if (!w) throw bad("Only their friends can send a nudge.");
       await db().update(witnesses).set({ bs: input.reason }).where(eq(witnesses.id, w.id));
     }),
 
@@ -157,7 +157,7 @@ export const appRouter = router({
       alive(p);
       const week = weekAt(Date.now(), season());
       if (week === null) throw bad("Check-ins are closed right now.");
-      if (input.answer === "excuse" && !input.excuse) throw bad("Write the excuse so your witnesses can judge it.");
+      if (input.answer === "excuse" && !input.excuse) throw bad("Tell them what happened so they can vote.");
       const saved = await db().insert(weeks)
         .values({ pactId: p.id, week, answer: input.answer, excuse: input.answer === "excuse" ? input.excuse! : null })
         .onConflictDoNothing().returning();
@@ -169,7 +169,7 @@ export const appRouter = router({
     .mutation(async ({ input }) => {
       const p = await getPact(input.slug);
       const w = await findWitness(p.id, input.witnessToken);
-      if (!w) throw bad("Only a witness can vote.");
+      if (!w) throw bad("Only their friends can vote.");
       const [wk] = await db().select().from(weeks).where(and(eq(weeks.id, input.weekId), eq(weeks.pactId, p.id), eq(weeks.answer, "excuse")));
       if (!wk) throw bad("There is no excuse to vote on.");
       await db().insert(votes).values({ weekId: wk.id, witnessId: w.id, accept: input.accept }).onConflictDoNothing();
@@ -209,28 +209,58 @@ export const appRouter = router({
     if (saved.length) await db().update(pacts).set({ hitCount: sql`${pacts.hitCount} + 1` }).where(eq(pacts.id, p.id));
   }),
 
-  buy: publicProcedure
-    .input(z.object({
-      slug, sku: z.enum(["clap", "horn", "roast", "veto", "pass"]),
-      fromName: z.string().trim().max(40).optional(), note: z.string().trim().max(140).optional(),
-      weekId: z.number().int().optional(), ownerToken: token.optional(), witnessToken: token.optional(),
-    }))
+  wallet: publicProcedure.input(z.object({ walletKey: key })).query(async ({ input }) => {
+    const [w] = await db().select().from(wallets).where(eq(wallets.keyHash, hash(input.walletKey))).limit(1);
+    return { balance: w?.balance ?? 0 };
+  }),
+
+  buyCheers: publicProcedure
+    .input(z.object({ walletKey: key, pack: z.enum(["handful", "bunch", "crate"]) }))
+    .mutation(async ({ input, ctx }) => {
+      if (paymentsMode() === "off") throw bad("The store is not open yet.");
+      return { url: await checkout({ kind: "coins", keyHash: hash(input.walletKey), pack: input.pack }, ctx.origin, "/store") };
+    }),
+
+  buyPass: publicProcedure
+    .input(z.object({ slug, ownerToken: token.optional(), witnessToken: token.optional() }))
     .mutation(async ({ input, ctx }) => {
       const p = await getPact(input.slug);
       real(p);
-      const sku = input.sku as Sku;
       const inGroup = (!!input.ownerToken && p.ownerHash === hash(input.ownerToken)) || !!(await findWitness(p.id, input.witnessToken));
-      if (sku === "roast" && !input.note) throw bad("Write the roast first.");
+      if (!inGroup) throw bad("The season pass is for the owner and their friends.");
+      if (p.hasPass) throw bad("Your group already has one.");
+      if (paymentsMode() === "off") throw bad("The store is not open yet.");
+      return { url: await checkout({ kind: "pass", pactId: p.id }, ctx.origin, `/r/${p.slug}`) };
+    }),
+
+  send: publicProcedure
+    .input(z.object({
+      slug, item: z.enum(["clap", "horn", "roast", "veto"]), walletKey: key,
+      fromName: z.string().trim().max(40).optional(), note: z.string().trim().max(140).optional(),
+      weekId: z.number().int().optional(), ownerToken: token.optional(), witnessToken: token.optional(),
+    }))
+    .mutation(async ({ input }) => {
+      const p = await getPact(input.slug);
+      real(p);
+      const { item } = input;
+      const inGroup = (!!input.ownerToken && p.ownerHash === hash(input.ownerToken)) || !!(await findWitness(p.id, input.witnessToken));
+      if (item === "roast" && !input.note) throw bad("Write the roast first.");
       // Roasts carry free text, so only people in the group can send them.
-      if ((sku === "roast" || sku === "veto" || sku === "pass") && !inGroup) throw bad("That one is for the owner and witnesses.");
-      if (sku === "veto") {
+      if ((item === "roast" || item === "veto") && !inGroup) throw bad("That one is for the owner and their friends.");
+      if (item === "veto") {
         const [wk] = await db().select().from(weeks).where(and(eq(weeks.id, input.weekId ?? 0), eq(weeks.pactId, p.id), eq(weeks.answer, "excuse")));
-        if (!wk) throw bad("There is no excuse to veto.");
+        if (!wk) throw bad("There is no excuse to cover.");
+        if (wk.vetoed) throw bad("That one is already covered.");
       }
-      const g = { pactId: p.id, sku, fromName: input.fromName || "Someone", note: input.note, weekId: input.weekId };
-      if (p.hasPass && inGroup && sku !== "pass") { await grant(g, false); return { url: null }; }
-      if (paymentsMode() === "off") throw bad("Paid hits are not on sale yet.");
-      return { url: await checkout(g, ctx.origin, p.slug) };
+      const covered = p.hasPass && inGroup;
+      if (!covered) {
+        // One statement, so two quick taps cannot spend the same Cheers.
+        const cost = ITEMS[item].cheers;
+        const spent = await db().update(wallets).set({ balance: sql`${wallets.balance} - ${cost}` })
+          .where(and(eq(wallets.keyHash, hash(input.walletKey)), gte(wallets.balance, cost))).returning();
+        if (!spent.length) throw bad("Not enough Cheers. Pick up more in the store.");
+      }
+      await deliver({ pactId: p.id, item, fromName: input.fromName || "Someone", note: input.note, weekId: input.weekId }, !covered);
     }),
 
   removeHit: publicProcedure

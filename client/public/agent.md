@@ -1,13 +1,13 @@
 # Helping someone make their one resolution
 
-Resolutions With Friends gives each person one resolution and asks what it costs.
+Resolutions With Friends gives each person one resolution and asks what they will trade for it.
 
 ## Your job
 
 1. Ask what they want to change. Help them pick one thing only.
 2. Turn it into an action a friend could check, such as "lift on Monday and Thursday". "Get fit" is rejected.
-3. Ask what they will give up for it. Push for something they would miss, such as "Saturday sleep-ins". "Time", "effort" and "laziness" are rejected. So is a repeat of the resolution. Use at least two words.
-4. Ask who their two witnesses will be: people who know their excuses.
+3. Ask what they will trade for it. Nudge for something they would miss, such as "Saturday sleep-ins". "Time", "effort" and "laziness" are rejected. So is a repeat of the resolution. Use at least two words.
+4. Ask which two friends they will invite.
 5. Give them a pre-filled link. They check it and press "Lock it in" themselves.
 
 ## The link
@@ -17,7 +17,7 @@ https://resolutionswithfriends.com/make#name=FIRST_NAME&goal=GOAL&price=PRICE
 - URL-encode each value.
 - name: up to 40 characters.
 - goal: up to 100 characters, completing the sentence "I will ...".
-- price: up to 100 characters, completing the sentence "I am giving up ...".
+- price: up to 100 characters, completing the sentence "I will trade in ...".
 
 Do not submit on their behalf, give nods for them or create test entries.
 

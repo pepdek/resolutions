@@ -9,7 +9,7 @@ export async function renderSharePage(slug: string, template: Response): Promise
   const [p] = await db().select().from(pacts).where(eq(pacts.slug, slug)).limit(1);
   if (!p) return null;
   const title = esc(p.ending === "buried" ? `Here lies ${p.name}’s resolution` : `${p.name}: ${p.goal}`);
-  const description = esc(p.ending === "buried" ? p.epitaph || p.goal : `It costs: ${p.price}. Think that’s real?`);
+  const description = esc(p.ending === "buried" ? p.epitaph || p.goal : `Trading in ${p.price}. Come cheer them on.`);
   const html = (await template.text())
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/(<meta (?:name|property)="(?:og:|twitter:)?title" content=")[^"]*/g, (_, a) => a + title)

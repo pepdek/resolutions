@@ -11,7 +11,7 @@ React + tRPC on a Cloudflare Worker, with a D1 (SQLite) database through Drizzle
 Set two secrets with `npx wrangler secret put`: `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`.
 In Stripe, point a webhook at `https://resolutionswithfriends.com/api/stripe` for
 `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
-Without both secrets, paid buttons are hidden.
+Without both secrets, paid buttons are hidden and the store says it opens soon.
 
 Local testing: `npx wrangler dev --var DEMO_PAYMENTS:1 --var SEASON_START:2026-12-01T00:00:00Z`.
 Never set `DEMO_PAYMENTS` in production.

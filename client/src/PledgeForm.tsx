@@ -35,7 +35,7 @@ export default function PledgeForm() {
       <input required maxLength={100} placeholder="run three mornings a week" value={goal} onChange={e => setGoal(e.target.value)} onBlur={() => setTouched(t => ({ ...t, goal: true }))} aria-invalid={!!goalError} />
     </label>
     {goalError && <p className="problem" role="alert">{goalError}</p>}
-    <label className="cost-field">I am giving up
+    <label className="cost-field">And I will trade in
       <input required maxLength={100} placeholder="Saturday sleep-ins" value={price} onChange={e => setPrice(e.target.value)} onBlur={() => setTouched(t => ({ ...t, price: true }))} aria-invalid={!!priceError} />
     </label>
     {priceError && <p className="problem" role="alert">{priceError}</p>}

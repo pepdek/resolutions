@@ -3,15 +3,25 @@ export const DEFAULT_SEASON_START = "2027-01-01T00:00:00-08:00";
 export const SEASON_END = "2027-02-16T00:00:00-08:00";
 export const WITNESS_SEATS = 2;
 
-export const PRODUCTS = {
-  clap: { label: "Slow clap", cents: 100, blurb: "Sarcastic or sincere. They will not know." },
-  horn: { label: "Air horn", cents: 100, blurb: "Loud, on their page, in large letters." },
-  roast: { label: "Roast", cents: 200, blurb: "Your own words, pinned to their page." },
-  veto: { label: "Excuse veto", cents: 300, blurb: "Overrules the witnesses. The excuse stands." },
-  pass: { label: "Season pass", cents: 1200, blurb: "Every hit and veto free for this group until Feb 15. Free hits do not move your wall rank." },
+/** What friends send each other, priced in Cheers. */
+export const ITEMS = {
+  clap: { label: "Slow clap", cheers: 1, blurb: "Sincere or not. They will never know." },
+  horn: { label: "Air horn", cheers: 1, blurb: "Big letters on their page." },
+  roast: { label: "Friendly roast", cheers: 2, blurb: "Your own words, pinned to their page." },
+  veto: { label: "Free pass", cheers: 3, blurb: "Lets an excuse stand, whatever the vote said." },
 } as const;
-export type Sku = keyof typeof PRODUCTS;
-export const price$ = (sku: Sku) => `$${PRODUCTS[sku].cents / 100}`;
+export type Item = keyof typeof ITEMS;
+
+export const PACKS = {
+  handful: { label: "Handful", cheers: 5, cents: 499 },
+  bunch: { label: "Bunch", cheers: 12, cents: 999 },
+  crate: { label: "Crate", cheers: 30, cents: 1999 },
+} as const;
+export type Pack = keyof typeof PACKS;
+
+export const SEASON_PASS = { label: "Season pass", cents: 1200, blurb: "Everything free for your group until Feb 15. Free sends do not move your wall rank." };
+export const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
+export const cheersLabel = (n: number) => `${n} ${n === 1 ? "Cheer" : "Cheers"}`;
 
 const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
 
@@ -21,17 +31,17 @@ const NOT_A_PRICE = ["nothing", "time", "effort", "willpower", "energy", "lazine
 /** Returns a reason the goal is rejected, or null. */
 export function goalProblem(goal: string): string | null {
   const g = clean(goal);
-  if (VAGUE_GOALS.includes(g)) return "That is a wish. Say what you will actually do, like “Lift on Monday and Thursday”.";
-  if (g.split(" ").length < 3) return "Too short to check. Say what you will do, in at least three words.";
+  if (VAGUE_GOALS.includes(g)) return "Love it. Now make it something you can check off, like “lift on Monday and Thursday”.";
+  if (g.split(" ").length < 3) return "Tell us a little more, in at least three words.";
   return null;
 }
 
 /** Returns a reason the price is rejected, or null. */
 export function priceProblem(price: string, goal: string): string | null {
   const p = clean(price);
-  if (NOT_A_PRICE.includes(p.replace(/^(my |the |some |all )/, ""))) return "That costs you nothing. Name something you would miss, like “Saturday sleep-ins”.";
-  if (p.split(" ").length < 2) return "Be specific. “Saturday sleep-ins” works, “sleep” does not.";
-  if (p === clean(goal)) return "That is the resolution again. What do you give up to do it?";
+  if (NOT_A_PRICE.includes(p.replace(/^(my |the |some |all )/, ""))) return "Pick something you will actually miss, like “Saturday sleep-ins”.";
+  if (p.split(" ").length < 2) return "A bit more detail helps. “Saturday sleep-ins” beats “sleep”.";
+  if (p === clean(goal)) return "That is your resolution again. What will you trade for it?";
   return null;
 }
 
