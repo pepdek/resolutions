@@ -11,7 +11,10 @@ const glyphs = (f: Face) => atlas[f].g as unknown as Record<string, Glyph>;
 
 const W = 1200, H = 630, PAD = 60;
 const BG = [238, 242, 248], INKS = [[16, 22, 54], [65, 75, 107], [36, 56, 214]];
+const GOLD = [242, 193, 78];
 const INK = 0, MUTED = 1, BLUE = 2;
+/** A fourth ramp runs from gold to ink, for type set on the founding member's gold. */
+const ON_GOLD = 3;
 
 export const drawable = (...texts: string[]) => texts.every(t => [...t].every(ch => ch in glyphs("big")));
 
@@ -63,12 +66,17 @@ function headline(s: string) {
   return { face: "small" as const, lines: small, step: 54 };
 }
 
-export type Preview = { top: string; lead: string; goal: string; middle: string; price: string };
+export type Preview = { founder?: boolean; top: string; lead: string; goal: string; middle: string; price: string };
 
-export function paint({ top, lead, goal, middle, price }: Preview) {
+export function paint({ founder, top, lead, goal, middle, price }: Preview) {
   // Each row starts with PNG's filter byte, left at 0.
   const px = new Uint8Array((W + 1) * H);
-  text(px, top, "body", PAD, 66, MUTED);
+  if (founder) {
+    const end = PAD + Math.ceil(width(top, "body")) + 14;
+    for (let row = 30; row < 80; row++) px.fill(ON_GOLD * 16, row * (W + 1) + 1 + PAD - 14, row * (W + 1) + 1 + end);
+    text(px, top, "body", PAD, 66, ON_GOLD);
+    text(px, "Founding member", "body", end + 18, 66, INK);
+  } else text(px, top, "body", PAD, 66, MUTED);
   text(px, "resolutionswithfriends.com", "body", W - PAD - width("resolutionswithfriends.com", "body"), 66, MUTED);
   let y = 140;
   text(px, lead, "body", PAD, y, INK);
@@ -111,10 +119,11 @@ export async function png(preview: Preview) {
   view.setUint32(0, W);
   view.setUint32(4, H);
   header.set([8, 3, 0, 0, 0], 8);
-  const palette = new Uint8Array(48 * 3);
+  const palette = new Uint8Array(64 * 3);
   for (let c = 0; c < 3; c++) for (let a = 0; a < 16; a++) {
     palette.set(BG.map((b, i) => Math.round(b + (INKS[c][i] - b) * (a / 15))), (c * 16 + a) * 3);
   }
+  for (let a = 0; a < 16; a++) palette.set(GOLD.map((g, i) => Math.round(g + (INKS[INK][i] - g) * (a / 15))), (ON_GOLD * 16 + a) * 3);
   const zipped = new Response(new Blob([paint(preview)]).stream().pipeThrough(new CompressionStream("deflate")));
   return new Blob([
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),

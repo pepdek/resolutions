@@ -20,6 +20,7 @@ export const PACKS = {
 export type Pack = keyof typeof PACKS;
 
 export const SEASON_PASS = { label: "Season pass", cents: 1200, blurb: "Everything free for your group until Feb 15. Free sends do not move your wall rank." };
+export const FOUNDER = { label: "Founding member", cents: 900, pinDays: 7 } as const;
 export const dollars = (cents: number) => `$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 export const cheersLabel = (n: number) => `${n} ${n === 1 ? "Cheer" : "Cheers"}`;
 
@@ -73,3 +74,10 @@ export function verdict(votes: boolean[], seated: number, vetoed: boolean): Verd
   if (seated === 0 || votes.length < seated) return "open";
   return votes.filter(Boolean).length * 2 >= votes.length ? "accepted" : "rejected";
 }
+
+/** One sealed note for each check-in week. */
+export const noteSlots = (t: Timing) => Math.ceil((t.end - t.start - CHECKIN_DELAY) / (7 * DAY));
+export const noteOpens = (slot: number, t: Timing) => t.start + CHECKIN_DELAY + slot * 7 * DAY;
+export const NOTE_MAX = 200;
+export const WRAP_CHEERS = 2;
+export const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";

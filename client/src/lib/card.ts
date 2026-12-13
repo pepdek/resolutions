@@ -1,5 +1,5 @@
 /** Draws the 1080x1350 share image in the browser. */
-export type CardData = { name: string; goal: string; price: string; ending: string | null; epitaph: string | null; hitCount: number; number?: number };
+export type CardData = { name: string; goal: string; price: string; ending: string | null; epitaph: string | null; hitCount: number; number?: number; founder?: boolean };
 
 const INK = "#101636", PAPER = "#EEF2F8", BLUE = "#2438D6", MUTED = "#414B6B";
 const DISPLAY = "'Alfa Slab One', serif", BODY = "'Atkinson Hyperlegible', sans-serif";
@@ -46,7 +46,14 @@ export async function drawCard(d: CardData): Promise<Blob> {
   } else {
     c.fillStyle = PAPER; c.fillRect(0, 0, 1080, 1350);
     c.fillStyle = INK;
-    if (d.number) { c.fillStyle = MUTED; block(c, `Resolution #${d.number} of 2027`, 90, 70, 900, 40, BODY); c.fillStyle = INK; }
+    if (d.number) {
+      const label = `Resolution #${d.number} of 2027`;
+      c.font = `40px ${BODY}`;
+      if (d.founder) { c.fillStyle = "#f2c14e"; c.fillRect(80, 62, c.measureText(label).width + 20, 56); }
+      c.fillStyle = d.founder ? INK : MUTED;
+      block(c, label, 90, 70, 900, 40, BODY);
+      c.fillStyle = INK;
+    }
     let y = block(c, `${d.name} will`, 90, 150, 900, 48, BODY).end + 16;
     const size = d.goal.length > 50 ? 76 : 96;
     y = block(c, d.goal, 90, y, 900, size, DISPLAY).end + 70;
@@ -65,4 +72,34 @@ export async function drawCard(d: CardData): Promise<Blob> {
     block(c, "resolutionswithfriends.com", 90, 1250, 900, 40, BODY);
   }
   return new Promise((ok, no) => canvas.toBlob(b => (b ? ok(b) : no(new Error("Card failed"))), "image/png"));
+}
+
+export type StoryData = { name: string; goal: string; price: string; code: string; slots: boolean[] };
+
+/** A 1080x1920 story picture: the pledge, the empty note slots, and the code for apps that block links. */
+export async function drawStory(d: StoryData): Promise<Blob> {
+  await Promise.all([document.fonts.load(`40px ${DISPLAY}`), document.fonts.load(`40px ${BODY}`)]);
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1080, height: 1920 });
+  const c = canvas.getContext("2d")!;
+  c.textBaseline = "top";
+  c.fillStyle = PAPER; c.fillRect(0, 0, 1080, 1920);
+  c.fillStyle = INK;
+  let y = block(c, `${d.name} will`, 90, 230, 900, 52, BODY).end + 16;
+  y = block(c, d.goal, 90, y, 900, d.goal.length > 50 ? 72 : 92, DISPLAY).end + 48;
+  c.fillStyle = MUTED; y = block(c, "and is trading in", 90, y, 900, 48, BODY).end + 16;
+  c.fillStyle = INK; y = block(c, d.price, 90, y, 900, 68, DISPLAY).end + 64;
+  y = Math.max(y, 1040);
+  const empty = d.slots.filter(s => !s).length;
+  block(c, empty ? `${empty} sealed ${empty === 1 ? "note" : "notes"} still to fill` : "Every note is in", 90, y, 900, 48, BODY);
+  const gap = 16, w = (900 - gap * (d.slots.length - 1)) / d.slots.length;
+  d.slots.forEach((filled, i) => {
+    const x = 90 + i * (w + gap);
+    if (filled) { c.fillStyle = BLUE; c.fillRect(x, y + 90, w, 150); }
+    else { c.strokeStyle = MUTED; c.lineWidth = 4; c.setLineDash([14, 12]); c.strokeRect(x + 2, y + 92, w - 4, 146); c.setLineDash([]); }
+  });
+  c.fillStyle = INK; c.fillRect(90, 1430, 900, 230);
+  c.fillStyle = PAPER;
+  block(c, "resolutionswithfriends.com/code", 130, 1466, 820, 44, BODY);
+  block(c, d.code.split("").join(" "), 130, 1540, 820, 80, DISPLAY);
+  return new Promise((ok, no) => canvas.toBlob(b => (b ? ok(b) : no(new Error("Picture failed"))), "image/png"));
 }

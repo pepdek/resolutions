@@ -11,5 +11,7 @@ declare namespace Cloudflare {
     SEASON_START?: string;
     /** Opens /admin, where pages can be taken down. At least 16 characters. */
     ADMIN_KEY?: string;
+    /** "1" lets a friend pay Cheers to wrap a note. Off until the free loop works. */
+    NOTE_WRAPS?: string;
   }
 }

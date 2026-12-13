@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useLocation } from "wouter";
 import { goalProblem, priceProblem } from "../../shared/rules";
 import { trpc } from "@/lib/trpc";
-import { saveOwner } from "@/lib/me";
+import { browserKey, saveOwner } from "@/lib/me";
+import { cameFrom, sourceTag } from "@/lib/grow";
 import { Problem } from "@/ui";
 
 /** An assistant can hand over a filled-in form. The values sit after #, so they never reach server logs. */
@@ -27,7 +28,7 @@ export default function PledgeForm() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setTouched({ goal: true, price: true });
-    if (!goalProblem(goal) && !priceProblem(price, goal)) create.mutate({ name, goal, price, isPublic });
+    if (!goalProblem(goal) && !priceProblem(price, goal)) create.mutate({ name, goal, price, isPublic, browserKey: browserKey(), source: sourceTag(), from: cameFrom()?.slug });
   };
 
   return <form className="slip" onSubmit={submit}>

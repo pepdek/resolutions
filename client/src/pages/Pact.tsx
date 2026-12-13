@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { Link, useParams } from "wouter";
-import { CHECKIN_DELAY, DAY, ITEMS, SEASON_PASS, bare, cheersLabel, dollars, type Item } from "../../../shared/rules";
+import { CHECKIN_DELAY, DAY, FOUNDER, ITEMS, SEASON_PASS, bare, noteSlots, cheersLabel, dollars, type Item } from "../../../shared/rules";
 import { googleLink, type Role } from "../../../shared/calendar";
 import { trpc } from "@/lib/trpc";
-import { browserKey, ownerToken, saveOwner, walletKey, witnessToken } from "@/lib/me";
-import { drawCard, type CardData } from "@/lib/card";
+import { browserKey, mine, ownerToken, saveOwner, walletKey, witnessToken } from "@/lib/me";
+import { drawCard, drawStory, type CardData } from "@/lib/card";
+import { cameFrom } from "@/lib/grow";
+import { MakeYours, Notes } from "@/Notes";
 import { CopyButton, Given, Page, Problem } from "@/ui";
 
 /** An owner link carries #key=… so the pact can be opened on a second device. */
@@ -36,6 +38,10 @@ export default function Pact() {
   const wallet = trpc.wallet.useQuery({ walletKey: walletKey() });
   const report = trpc.report.useMutation(done);
 
+  const track = trpc.track.useMutation();
+  const role = pact.data?.role;
+  useEffect(() => { if (role) track.mutate({ slug, browserKey: browserKey(), kind: role === "owner" ? "open" : "visit" }); }, [slug, role]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const p = pact.data, m = meta.data;
   if (!p || !m) return <Page title="Resolution">
     <Problem error={pact.error ?? meta.error} />
@@ -56,6 +62,8 @@ export default function Pact() {
   const inGroup = owner || witness;
   const now = Date.now();
   const onSale = m.payments !== "off" || (p.hasPass && inGroup);
+  const canMake = !mine();
+  const gave = p.nodded || !!p.myTake || p.role === "witness";
   const send = (item: Item, extra: { note?: string; weekId?: number } = {}) =>
     sending.mutate({ slug, item, walletKey: walletKey(), ...who, ...extra, fromName: p.witnesses.find(w => w.id === p.myWitnessId)?.name ?? (owner ? p.name : undefined) });
   const cost = (item: Item) => (p.hasPass && inGroup ? "free" : cheersLabel(ITEMS[item].cheers));
@@ -67,7 +75,7 @@ export default function Pact() {
       <p className="goal">{p.goal}</p>
       {p.epitaph && <p className="epitaph">“{p.epitaph}”</p>}
     </section> : <section className="pledge">
-      <p className="number">Resolution #{p.number} of 2027</p>
+      <p className="number">{p.founder ? <><mark className="gold">Resolution #{p.number} of 2027</mark> Founding member</> : <>Resolution #{p.number} of 2027</>}</p>
       <h1>{p.name} will {bare(p.goal)}.</h1>
       <p className="cost">Trading in <Given>{bare(p.price)}</Given></p>
       {p.ending === "recommitted" && <p><strong>Recommitted on Quitter’s Day.</strong></p>}
@@ -78,15 +86,20 @@ export default function Pact() {
       {p.hitCount > 0 && <p className="count">{p.hitCount} {p.hitCount === 1 ? "hit" : "hits"}</p>}
       {!owner && <button disabled={p.nodded || nod.isPending} onClick={() => nod.mutate({ slug, nodKey: browserKey() })}>{p.nodded ? "Nodded" : "Give a free nod"}</button>}
       <ShareCard data={p} />
-      <CopyButton text={`${location.origin}/r/${slug}`} label="Copy link" />
+      <span onClick={() => track.mutate({ slug, browserKey: browserKey(), kind: "share" })}><CopyButton text={`${location.origin}/r/${slug}`} label="Copy link" /></span>
     </div>
+    {!owner && canMake && gave && !p.notes.some(n => n.mine) && <MakeYours p={p} said="Nice one." />}
 
     {owner && !buried && <Tell p={p} />}
+    {owner && !buried && <Notes p={p} m={m} ownerToken={who.ownerToken} canMake={false} />}
+    {owner && !buried && m.payments !== "off" && <Founder p={p} demo={m.payments === "demo"} />}
     {!buried && now < m.start && <Countdown p={p} days={Math.ceil((m.start - now) / DAY)} owner={owner} />}
 
     {inGroup && !buried && now < m.end && <Reminders role={owner ? "owner" : "witness"} name={p.name} slug={slug} m={m} />}
     {owner && <Owner p={p} m={m} token={who.ownerToken!} />}
     {witness && !buried && <Bs slug={slug} token={who.witnessToken!} mine={p.witnesses.find(w => w.id === p.myWitnessId)?.bs ?? null} />}
+
+    {!buried && !owner && <Notes p={p} m={m} ownerToken={who.ownerToken} canMake={canMake} />}
 
     <section>
       <h2>Friends on this one</h2>
@@ -94,7 +107,8 @@ export default function Pact() {
       <ul>{p.witnesses.map(w => <li key={w.id}>
         <strong>{w.name}</strong>{w.bs ? <span className="bs"> says: {w.bs}</span> : " is in your corner."}
         {owner && <Remove slug={slug} token={who.ownerToken!} id={w.id} name={w.name} />}
-      </li>)}</ul>
+      </li>)}
+        {!buried && Array.from({ length: 2 - p.witnesses.length }, (_, i) => <li key={`open${i}`} className="seat">Open seat</li>)}</ul>
     </section>
 
     {p.weeks.length > 0 && <section>
@@ -146,17 +160,29 @@ function Tell({ p }: { p: Data }) {
   const page = `${location.origin}/r/${p.slug}`;
   const needsFriends = p.witnesses.length < 2;
   const invite = needsFriends ? `${location.origin}/join/${p.slug}#${p.inviteCode}` : page;
+  const track = trpc.track.useMutation();
+  const shared = () => track.mutate({ slug: p.slug, browserKey: browserKey(), kind: "share" });
+  const from = cameFrom();
+  const back = fresh && from && from.slug !== p.slug ? from : undefined;
   const words = `I’m going to ${lower(bare(p.goal))} in 2027 and trading in ${lower(bare(p.price))}.`;
   const post = `https://twitter.com/intent/tweet?${new URLSearchParams({ text: `${words} What would you trade?`, url: page })}`;
-  const sms = `sms:?&body=${encodeURIComponent(`${words} ${needsFriends ? "Be one of my two friends on it" : "Come cheer me on"}: ${invite}`)}`;
+  const sms = `sms:?&body=${encodeURIComponent(`${back ? "I made mine. Leave me a note back. " : ""}${words} ${needsFriends ? "Be one of my two friends on it" : "Come cheer me on"}: ${invite}`)}`;
+  const coded = `Can’t open the link? Go to resolutionswithfriends.com/code and type ${p.code}.`;
   return <section className="panel">
-    <h2>{fresh ? "Locked in. Now tell someone." : needsFriends ? "Invite two friends" : "Tell people"}</h2>
-    <img className="preview" src={`/og/${p.slug}.png?v=${p.price.length}-${p.goal.length}`} width={1200} height={630} alt={`Preview of your link: ${words}`} />
+    <h2>{back ? `Now send it back to ${back.name}.` : fresh ? "Locked in. Now tell someone." : needsFriends ? "Invite two friends" : "Tell people"}</h2>
+    <img className="preview" src={`/og/${p.slug}.png?v=${p.price.length}-${p.goal.length}-${Number(p.founder)}`} width={1200} height={630} alt={`Preview of your link: ${words}`} />
     <div className="row">
-      <a className="button primary" href={sms}>Text a friend</a>
-      <a className="button" href={post} target="_blank" rel="noreferrer">Post on X</a>
-      <CopyButton text={invite} label={needsFriends ? "Copy invite link" : "Copy link"} />
+      <a className="button primary" href={sms} onClick={shared}>{back ? `Text ${back.name}` : "Text a friend"}</a>
+      <a className="button" href={post} onClick={shared} target="_blank" rel="noreferrer">Post on X</a>
+      <span onClick={shared}><CopyButton text={invite} label={needsFriends ? "Copy invite link" : "Copy link"} /></span>
     </div>
+    {p.code && <>
+      <p>Posting a story, or does the app block links? Your code is <strong className="code">{p.code}</strong>.</p>
+      <div className="row" onClick={shared}>
+        <StoryButton data={p} />
+        <CopyButton text={coded} label="Copy code message" />
+      </div>
+    </>}
   </section>;
 }
 
@@ -179,6 +205,45 @@ function Countdown({ p, days, owner }: { p: Data; days: number; owner: boolean }
       <li key={k}><strong>{p.takes[k]}</strong> said “{TAKES[k]}”</li>)}</ul>)}
     <Problem error={take.error} />
   </section>;
+}
+
+/** The one upgrade, offered to the owner right under the share step. */
+function Founder({ p, demo }: { p: Data; demo: boolean }) {
+  const utils = trpc.useUtils();
+  const buy = trpc.buyFounder.useMutation({ onSuccess: r => { if (r.url) location.href = r.url; else utils.get.invalidate(); } });
+  if (p.founder) {
+    if (p.pinnedUntil < Date.now()) return null;
+    const until = new Date(p.pinnedUntil).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+    return <p>{p.isPublic ? `Pinned to the top of the wall until ${until}.` : `Your pin runs until ${until}. Turn on the public wall to show it.`}</p>;
+  }
+  return <section className="founder">
+    <h2>Be a founding member</h2>
+    <p>Your number turns <mark className="gold">gold</mark> on your page and your cards, and you sit at the top of the wall for {FOUNDER.pinDays} days, marked as a paid pin. Paid once.</p>
+    <button disabled={buy.isPending} onClick={() => buy.mutate({ slug: p.slug, ownerToken: ownerToken(p.slug)! })}>Become a founding member ({dollars(FOUNDER.cents)})</button>
+    {demo && <p className="note">Test mode. Nothing is charged.</p>}
+    <Problem error={buy.error} />
+  </section>;
+}
+
+function StoryButton({ data }: { data: Data }) {
+  const meta = trpc.meta.useQuery();
+  const [failed, setFailed] = useState(false);
+  return <>
+    <button onClick={async () => {
+      setFailed(false);
+      try {
+        const slots = Array.from({ length: meta.data ? noteSlots(meta.data) : 6 }, (_, i) => data.notes.some(n => n.slot === i));
+        const file = new File([await drawStory({ ...data, code: data.code!, slots })], "story.png", { type: "image/png" });
+        if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+        else {
+          const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(file), download: file.name });
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }
+      } catch (e) { if ((e as Error).name !== "AbortError") setFailed(true); }
+    }}>Story picture</button>
+    {failed && <span className="problem" role="alert">The picture could not be made. Copy the code message instead.</span>}
+  </>;
 }
 
 function ShareCard({ data }: { data: CardData }) {

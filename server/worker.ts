@@ -1,5 +1,6 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { calendarFile, wallMarkdown } from "./feeds";
+import { isGuide, renderGuide } from "./guideMeta";
 import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
 import { previewImage, renderSharePage } from "./shareMeta";
@@ -29,6 +30,7 @@ export default {
       const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));
       if (page) return page;
     }
+    if (isGuide(url.pathname)) return renderGuide(url.pathname, await env.ASSETS.fetch(new URL("/", url)));
     const asset = await env.ASSETS.fetch(request);
     // The not-found page keeps a real 404 status for crawlers.
     return url.pathname === "/404" ? new Response(asset.body, { status: 404, headers: asset.headers }) : asset;

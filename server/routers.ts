@@ -2,13 +2,15 @@ import { env } from "cloudflare:workers";
 import { createHash, randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
-import { nanoid } from "nanoid";
+import { customAlphabet, nanoid } from "nanoid";
 import { z } from "zod";
-import { flags, hits, limits, pacts, takes, votes, wallets, weeks, witnesses } from "../drizzle/schema";
-import { goalProblem, priceProblem, timing, verdict, weekAt, WITNESS_SEATS, ITEMS, bare, hasLink, NO_LINKS } from "../shared/rules";
+import { events, flags, hits, limits, notes, pacts, takes, votes, wallets, weeks, witnesses } from "../drizzle/schema";
+import { goalProblem, priceProblem, timing, verdict, weekAt, WITNESS_SEATS, ITEMS, bare, hasLink, NO_LINKS, CODE_ALPHABET, DAY, NOTE_MAX, WRAP_CHEERS, noteOpens, noteSlots } from "../shared/rules";
 import { db, deliver } from "./db";
 import { checkout, paymentsMode } from "./payments";
 import { publicProcedure, router } from "./trpc";
+
+import { launchNumbers } from "./stats";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const newToken = () => randomBytes(24).toString("hex");
@@ -17,6 +19,11 @@ const season = () => timing(env.SEASON_START);
 /** Three reports from different browsers takes a page off the wall. */
 const FLAG_LIMIT = 3;
 
+const newCode = customAlphabet(CODE_ALPHABET, 6);
+const wrapsOn = () => env.NOTE_WRAPS === "1" && paymentsMode() !== "off";
+const tag = z.string().regex(/^[a-z0-9-]{1,20}$/);
+const record = (kind: "made" | "visit" | "open" | "share", pactId: number, browserKey: string) =>
+  db().insert(events).values({ kind, pactId, browserKey, day: Math.floor(Date.now() / DAY) }).onConflictDoNothing();
 const slug = z.string().min(6).max(20);
 const token = z.string().min(20).max(100);
 const key = z.string().min(10).max(64);
@@ -49,6 +56,8 @@ async function findWitness(pactId: number, t?: string) {
   const [w] = await db().select().from(witnesses).where(and(eq(witnesses.pactId, pactId), eq(witnesses.tokenHash, hash(t)))).limit(1);
   return w;
 }
+/** 1 while a paid week at the top of the wall is running. */
+const pinned = sql<number>`coalesce(${pacts.pinnedUntil}, 0) > unixepoch()`;
 const alive = (p: { ending: string | null }) => { if (p.ending === "buried") throw bad("This one is buried."); };
 const real = (p: { isExample: boolean }) => { if (p.isExample) throw bad("This is an example, not a person."); };
 function checkWords(goal: string, price: string) {
@@ -58,15 +67,15 @@ function checkWords(goal: string, price: string) {
 const flagged = sql`(select count(*) from flags where flags.pactId = ${pacts.id}) >= ${FLAG_LIMIT}`;
 
 export const appRouter = router({
-  meta: publicProcedure.query(() => ({ ...season(), payments: paymentsMode(), now: Date.now() })),
+  meta: publicProcedure.query(() => ({ ...season(), payments: paymentsMode(), wraps: wrapsOn(), now: Date.now() })),
 
   wall: publicProcedure.query(async () =>
-    db().select({ slug: pacts.slug, name: pacts.name, goal: pacts.goal, price: pacts.price, hitCount: pacts.hitCount, ending: pacts.ending, isExample: pacts.isExample })
+    db().select({ founder: pacts.founder, pinned, slug: pacts.slug, name: pacts.name, goal: pacts.goal, price: pacts.price, hitCount: pacts.hitCount, ending: pacts.ending, isExample: pacts.isExample })
       .from(pacts).where(and(eq(pacts.isPublic, true), eq(pacts.hidden, false), sql`not ${flagged}`))
-      .orderBy(asc(pacts.isExample), desc(pacts.hitCount), desc(pacts.id)).limit(100)),
+      .orderBy(asc(pacts.isExample), desc(pinned), desc(pacts.hitCount), desc(pacts.id)).limit(100)),
 
   create: publicProcedure
-    .input(z.object({ name: line(40), goal: line(100), price: line(100), isPublic: z.boolean() }))
+    .input(z.object({ name: line(40), goal: line(100), price: line(100), isPublic: z.boolean(), browserKey: key.optional(), source: tag.optional(), from: slug.optional() }))
     .mutation(async ({ input, ctx }) => {
       const goal = bare(input.goal), price = bare(input.price);
       checkWords(goal, price);
@@ -74,7 +83,9 @@ export const appRouter = router({
       await limit(ctx.ip, "create-day", 15, 24 * HOUR);
       const ownerToken = newToken();
       const [p] = await db().insert(pacts)
-        .values({ ...input, goal, price, slug: nanoid(10), ownerHash: hash(ownerToken), inviteCode: nanoid(12) }).returning();
+        .values({ name: input.name, isPublic: input.isPublic, goal, price, slug: nanoid(10), ownerHash: hash(ownerToken), inviteCode: nanoid(12), code: newCode(),
+          source: input.source ?? (input.from ? (await db().select({ source: pacts.source }).from(pacts).where(eq(pacts.slug, input.from)).limit(1))[0]?.source ?? null : null) }).returning();
+      if (input.browserKey) await record("made", p.id, input.browserKey);
       return { slug: p.slug, ownerToken };
     }),
 
@@ -94,6 +105,7 @@ export const appRouter = router({
         d.select({ n: sql<number>`count(*)` }).from(flags).where(eq(flags.pactId, p.id)),
       ]);
       const vs = wk.length ? await d.select().from(votes).where(inArray(votes.weekId, wk.map(w => w.id))) : [];
+      const ns = await d.select().from(notes).where(eq(notes.pactId, p.id)).orderBy(asc(notes.slot));
       const me = input.witnessToken ? ws.find(w => w.tokenHash === hash(input.witnessToken!)) : undefined;
       const nodded = input.nodKey
         ? (await d.select({ id: hits.id }).from(hits).where(and(eq(hits.pactId, p.id), eq(hits.nodKey, input.nodKey))).limit(1)).length > 0
@@ -101,10 +113,17 @@ export const appRouter = router({
       const now = Date.now();
       const current = weekAt(now, season());
       return {
-        slug: p.slug, isExample: p.isExample, name: p.name, goal: p.goal, price: p.price, firstGoal: p.firstGoal,
+        slug: p.slug, isExample: p.isExample, code: p.code,
+        notes: ns.map(n => {
+          const mine = n.browserKey === input.nodKey;
+          const open = noteOpens(n.slot, season()) <= now;
+          return { id: n.id, slot: n.slot, fromName: n.fromName, wrapped: n.wrapped, mine, body: mine || (isOwner && open) ? n.body : null };
+        }), name: p.name, goal: p.goal, price: p.price, firstGoal: p.firstGoal,
         isPublic: p.isPublic, ending: p.ending, epitaph: p.epitaph, hitCount: p.hitCount, hasPass: p.hasPass,
         hidden: p.hidden || (fl[0]?.n ?? 0) >= FLAG_LIMIT,
         number: num?.n ?? 0,
+        founder: p.founder,
+        pinnedUntil: p.pinnedUntil?.getTime() ?? 0,
         takes: { fair: tk.filter(t => t.take === "fair").length, easy: tk.filter(t => t.take === "easy").length, doomed: tk.filter(t => t.take === "doomed").length },
         myTake: tk.find(t => t.browserKey === input.nodKey)?.take ?? null,
         role: isOwner ? "owner" as const : me ? "witness" as const : "visitor" as const,
@@ -126,6 +145,67 @@ export const appRouter = router({
         hits: hs.map(h => ({ id: h.id, kind: h.kind, fromName: h.fromName, note: h.note })),
       };
     }),
+
+  writeNote: publicProcedure
+    .input(z.object({ slug, browserKey: key, slot: z.number().int().min(0).max(20), fromName: line(40), body: line(NOTE_MAX), ownerToken: token.optional(), walletKey: key.optional(), wrap: z.boolean().optional() }))
+    .mutation(async ({ input, ctx }) => {
+      const p = await getPact(input.slug);
+      real(p);
+      alive(p);
+      const t = season();
+      const [made] = await db().select({ id: events.id }).from(events).where(and(eq(events.kind, "made"), eq(events.pactId, p.id), eq(events.browserKey, input.browserKey))).limit(1);
+      if (made || (input.ownerToken && p.ownerHash === hash(input.ownerToken))) throw bad("These are for your friends to write.");
+      if (input.slot >= noteSlots(t) || noteOpens(input.slot, t) <= Date.now()) throw bad("That week has already opened. Pick a later one.");
+      await limit(ctx.ip, `note-${p.id}`, 8);
+      const wrap = !!input.wrap && wrapsOn();
+      const taken = await db().select({ slot: notes.slot, browserKey: notes.browserKey }).from(notes).where(eq(notes.pactId, p.id));
+      if (taken.some(n => n.browserKey === input.browserKey)) throw bad("One note each. Yours is already in.");
+      if (taken.some(n => n.slot === input.slot)) throw bad("Someone just took that week. Pick another.");
+      const paid = wrap
+        ? await db().update(wallets).set({ balance: sql`${wallets.balance} - ${WRAP_CHEERS}` })
+          .where(and(eq(wallets.keyHash, hash(input.walletKey ?? "")), gte(wallets.balance, WRAP_CHEERS))).returning()
+        : [];
+      if (wrap && !paid.length) throw bad("Not enough Cheers to wrap it. Send it plain, or pick some up in the store.");
+      const saved = await db().insert(notes).values({ pactId: p.id, slot: input.slot, browserKey: input.browserKey, fromName: input.fromName, body: input.body, wrapped: wrap }).onConflictDoNothing().returning();
+      if (!saved.length) {
+        if (wrap) await db().update(wallets).set({ balance: sql`${wallets.balance} + ${WRAP_CHEERS}` }).where(eq(wallets.keyHash, hash(input.walletKey!)));
+        throw bad("Someone just took that week. Pick another.");
+      }
+    }),
+
+  removeNote: publicProcedure
+    .input(z.object({ slug, ownerToken: token, noteId: z.number().int() }))
+    .mutation(async ({ input }) => {
+      const p = await asOwner(input.slug, input.ownerToken);
+      await db().delete(notes).where(and(eq(notes.id, input.noteId), eq(notes.pactId, p.id)));
+    }),
+
+  byCode: publicProcedure.input(z.object({ code: z.string().max(20) })).mutation(async ({ input, ctx }) => {
+    await limit(ctx.ip, "code", 30, HOUR);
+    const code = input.code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const [p] = await db().select({ slug: pacts.slug, hidden: pacts.hidden }).from(pacts).where(eq(pacts.code, code)).limit(1);
+    if (!p || p.hidden) throw bad("No page has that code. Check the six characters.");
+    return { slug: p.slug };
+  }),
+
+  track: publicProcedure.input(z.object({ slug, browserKey: key, kind: z.enum(["visit", "open", "share"]) })).mutation(async ({ input, ctx }) => {
+    const p = await getPact(input.slug);
+    if (p.isExample) return;
+    await limit(ctx.ip, "track", 300, HOUR);
+    await record(input.kind, p.id, input.browserKey);
+  }),
+
+  stats: publicProcedure.input(z.object({ adminKey: z.string().max(100) })).mutation(async ({ input, ctx }) => {
+    await limit(ctx.ip, "admin", 60, HOUR);
+    isAdmin(input.adminKey);
+    const d = db();
+    const [ps, ns, es] = await Promise.all([
+      d.select({ id: pacts.id, source: pacts.source, createdAt: pacts.createdAt }).from(pacts).where(eq(pacts.isExample, false)),
+      d.select({ pactId: notes.pactId }).from(notes),
+      d.select().from(events),
+    ]);
+    return launchNumbers(ps, ns, es, Date.now());
+  }),
 
   join: publicProcedure
     .input(z.object({ slug, code: z.string().max(20), name: line(40) }))
@@ -256,6 +336,17 @@ export const appRouter = router({
       if (paymentsMode() === "off") throw bad("The store is not open yet.");
       return { url: await checkout({ kind: "pass", pactId: p.id }, ctx.origin, `/r/${p.slug}`) };
     }),
+
+  buyFounder: publicProcedure.input(z.object({ slug, ownerToken: token })).mutation(async ({ input, ctx }) => {
+    const p = await getPact(input.slug);
+    real(p);
+    alive(p);
+    if (p.ownerHash !== hash(input.ownerToken)) throw bad("Only the owner can upgrade this one.");
+    if (p.founder) throw bad("You are already a founding member.");
+    if (p.hidden) throw bad("This one was taken down.");
+    if (paymentsMode() === "off") throw bad("The store is not open yet.");
+    return { url: await checkout({ kind: "founder", pactId: p.id }, ctx.origin, `/r/${p.slug}`) };
+  }),
 
   send: publicProcedure
     .input(z.object({

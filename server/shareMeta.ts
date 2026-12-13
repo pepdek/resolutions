@@ -21,6 +21,7 @@ async function preview(p: Pact): Promise<Preview | null> {
   const buried = p.ending === "buried";
   const card: Preview = {
     top: p.isExample ? "An idea to steal" : `Resolution #${num.n} of 2027`,
+    founder: p.founder,
     lead: buried ? `Here lies ${p.name}’s resolution` : p.isExample ? "I will" : `${p.name} will`,
     goal: bare(p.goal),
     middle: buried ? "" : "and is trading in",
@@ -45,7 +46,7 @@ export async function renderSharePage(slug: string, template: Response): Promise
   const title = esc(p.ending === "buried" ? `Here lies ${p.name}’s resolution` : `${p.name}: ${p.goal}`);
   const description = esc(p.ending === "buried" ? p.epitaph || p.goal : `Trading in ${p.price}. Come cheer them on.`);
   // The query changes with the words, so chat apps fetch a fresh picture after an edit.
-  const version = encodeURIComponent(`${p.ending ?? ""}${p.goal.length}-${p.price.length}-${p.price.slice(0, 8)}`);
+  const version = encodeURIComponent(`${p.founder ? "f" : ""}${p.ending ?? ""}${p.goal.length}-${p.price.length}-${p.price.slice(0, 8)}`);
   let html = (await template.text())
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/(<meta (?:name|property)="(?:og:|twitter:)?title" content=")[^"]*/g, (_, a) => a + title)

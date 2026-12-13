@@ -1,6 +1,6 @@
 import { env } from "cloudflare:workers";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PACKS, SEASON_PASS } from "../shared/rules";
+import { FOUNDER, PACKS, SEASON_PASS } from "../shared/rules";
 import { apply, fulfil, type Purchase } from "./db";
 
 export const paymentsMode = () =>
@@ -9,8 +9,8 @@ export const paymentsMode = () =>
 /** Returns a Stripe Checkout URL, or null when the purchase was applied on the spot (demo). */
 export async function checkout(purchase: Purchase, origin: string, returnPath: string): Promise<string | null> {
   if (paymentsMode() === "demo") { await apply(purchase); return null; }
-  const product = purchase.kind === "pass"
-    ? SEASON_PASS
+  const product = purchase.kind === "pass" ? SEASON_PASS
+    : purchase.kind === "founder" ? FOUNDER
     : { label: `${PACKS[purchase.pack].cheers} Cheers`, cents: PACKS[purchase.pack].cents };
   const body = new URLSearchParams({
     mode: "payment",

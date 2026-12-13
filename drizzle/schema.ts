@@ -130,9 +130,16 @@ export const pacts = sqliteTable("pacts", {
   hasPass: integer("hasPass", { mode: "boolean" }).default(false).notNull(),
   isExample: integer("isExample", { mode: "boolean" }).default(false).notNull(),
   /** Taken down by the site's owner. */
+  founder: integer("founder", { mode: "boolean" }).default(false).notNull(),
+  /** Paid for: held at the top of the wall until this time, and labelled as paid. */
+  pinnedUntil: integer("pinnedUntil", { mode: "timestamp" }),
   hidden: integer("hidden", { mode: "boolean" }).default(false).notNull(),
+  /** Six characters a friend can type when an app blocks the link. */
+  code: text("code"),
+  /** Which test group this page came from, set by a ?g= link and passed along to pages it leads to. */
+  source: text("source"),
   createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
-}, t => ({ wallIdx: index("pacts_wall_idx").on(t.isPublic, t.hitCount) }));
+}, t => ({ codeIdx: uniqueIndex("pacts_code_idx").on(t.code), wallIdx: index("pacts_wall_idx").on(t.isPublic, t.hitCount) }));
 
 export const witnesses = sqliteTable("witnesses", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -207,3 +214,23 @@ export const orders = sqliteTable("orders", {
   payload: text("payload").notNull(),
   createdAt: integer("createdAt", { mode: "timestamp" }).default(now).notNull(),
 });
+
+/** A note a friend leaves, sealed until its week. One per friend per page. */
+export const notes = sqliteTable("notes", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  pactId: integer("pactId").notNull(),
+  slot: integer("slot").notNull(),
+  browserKey: text("browserKey").notNull(),
+  fromName: text("fromName").notNull(),
+  body: text("body").notNull(),
+  wrapped: integer("wrapped", { mode: "boolean" }).default(false).notNull(),
+}, t => ({ slotIdx: uniqueIndex("note_slot_idx").on(t.pactId, t.slot), writerIdx: uniqueIndex("note_writer_idx").on(t.pactId, t.browserKey) }));
+
+/** What the four launch numbers are counted from: at most one row per browser, page, kind and day. */
+export const events = sqliteTable("events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  kind: text("kind", { enum: ["made", "visit", "open", "share"] }).notNull(),
+  pactId: integer("pactId").notNull(),
+  browserKey: text("browserKey").notNull(),
+  day: integer("day").notNull(),
+}, t => ({ onceIdx: uniqueIndex("event_once_idx").on(t.kind, t.pactId, t.browserKey, t.day) }));
