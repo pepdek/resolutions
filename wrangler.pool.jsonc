@@ -1,0 +1,17 @@
+// Staging Worker for the Quit-Date Pool branch. Separate name, no D1 binding:
+// it can never overwrite the live "resolutions" Worker or touch its database.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rwf-death-pool",
+  "main": "server/worker.ts",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist/public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "pool.resolutionswithfriends.com", "custom_domain": true }]
+}
