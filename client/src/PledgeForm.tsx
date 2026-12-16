@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { browserKey, saveOwner } from "@/lib/me";
 import { cameFrom, sourceTag } from "@/lib/grow";
 import { Problem } from "@/ui";
+import { track } from "@/lib/analytics";
 
 /** An assistant can hand over a filled-in form. The values sit after #, so they never reach server logs. */
 function prefill() {
@@ -21,7 +22,7 @@ export default function PledgeForm() {
   const [price, setPrice] = useState(given.price);
   const [isPublic, setPublic] = useState(true);
   const [touched, setTouched] = useState({ goal: !!given.goal, price: !!given.price });
-  const create = trpc.create.useMutation({ onSuccess: r => { saveOwner(r.slug, r.ownerToken); try { sessionStorage.setItem("rwf.fresh", r.slug); } catch { /* only changes a heading */ } go(`/r/${r.slug}`); } });
+  const create = trpc.create.useMutation({ onSuccess: (r, input) => { track("create_resolution", { visibility: input.isPublic ? "public" : "private" }); saveOwner(r.slug, r.ownerToken); try { sessionStorage.setItem("rwf.fresh", r.slug); } catch { /* only changes a heading */ } go(`/r/${r.slug}`); } });
 
   const goalError = touched.goal && goal ? goalProblem(goal) : null;
   const priceError = touched.price && price ? priceProblem(price, goal) : null;

@@ -3,6 +3,7 @@ import { useLocation, useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { saveWitness, witnessToken } from "@/lib/me";
 import { Given, Page, Problem } from "@/ui";
+import { track } from "@/lib/analytics";
 
 export default function Join() {
   const { slug = "" } = useParams();
@@ -10,7 +11,7 @@ export default function Join() {
   const [name, setName] = useState("");
   const [code] = useState(() => location.hash.slice(1));
   const pact = trpc.get.useQuery({ slug });
-  const join = trpc.join.useMutation({ onSuccess: r => { saveWitness(slug, r.witnessToken); go(`/r/${slug}`); } });
+  const join = trpc.join.useMutation({ onSuccess: r => { track("join_as_friend"); saveWitness(slug, r.witnessToken); go(`/r/${slug}`); } });
   if (witnessToken(slug)) return <Page title="You are in">
     <h1>You are already in.</h1>
     <button className="primary" onClick={() => go(`/r/${slug}`)}>Open it</button>
