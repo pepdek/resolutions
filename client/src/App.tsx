@@ -1,6 +1,8 @@
 import { Route, Switch } from "wouter";
 import Agent from "./pages/Agent";
-import Home from "./pages/Home";
+import Landing from "./qdp/Landing";
+import Start from "./qdp/Start";
+import PoolPage from "./qdp/Pool";
 import Join from "./pages/Join";
 import Make from "./pages/Make";
 import Pact from "./pages/Pact";
@@ -18,7 +20,9 @@ keepSourceTag();
 
 export default function App() {
   return <Switch>
-    <Route path="/" component={Home} />
+    <Route path="/" component={Landing} />
+    <Route path="/start" component={Start} />
+    <Route path="/p/:slug" component={PoolPage} />
     <Route path="/make" component={Make} />
     <Route path="/week" component={Week} />
     <Route path="/code" component={Code} />

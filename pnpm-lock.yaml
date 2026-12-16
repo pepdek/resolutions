@@ -19,7 +19,13 @@ importers:
       '@fontsource/alfa-slab-one':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/archivo-black':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/atkinson-hyperlegible':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/pirata-one':
         specifier: ^5.3.1
         version: 5.3.1
       '@hookform/resolvers':
@@ -882,8 +888,14 @@ packages:
   '@fontsource/alfa-slab-one@5.3.1':
     resolution: {integrity: sha512-AlL+zOtjrykuaWlHPSFcyS3ULHhqc4FzoQCCfz/DqJ7gM9VzgGK16jt3jT8aG48nggLgyg+Ve71jXeQjWxdkdg==}
 
+  '@fontsource/archivo-black@5.3.1':
+    resolution: {integrity: sha512-SdfQ0o8JjtIANNWe9IO360wqAGlCBvNuEiQaUhL+N/34YqmEeh1jOdCkdS/Q5JGOVo7uyeRzj2Qc3j2jh6X5aA==}
+
   '@fontsource/atkinson-hyperlegible@5.3.1':
     resolution: {integrity: sha512-esxZKkqE3WrZbMCaOnuFD4wJQZAfB53M2q9KRgAKrE1lQl6ZOyLwfK7sl6Jw/ZWwRnCOF65SY4NksVCAhRXA9Q==}
+
+  '@fontsource/pirata-one@5.3.1':
+    resolution: {integrity: sha512-+6+OJsJJefD/NDa2uXmY3/OGv4xRnAytRAwTIGrZPsdfOxKKZg/gY5zX52oQkkvF1sft4amvkfAxgs4FD0QlNA==}
 
   '@hookform/resolvers@5.2.2':
     resolution: {integrity: sha512-A/IxlMLShx3KjV/HeTcTfaMxdwy690+L/ZADoeaTltLx+CVuzkeVIPuybK3jrRfw7YZnmdKsVVHAlEPIAEUNlA==}
@@ -4318,7 +4330,11 @@ snapshots:
 
   '@fontsource/alfa-slab-one@5.3.1': {}
 
+  '@fontsource/archivo-black@5.3.1': {}
+
   '@fontsource/atkinson-hyperlegible@5.3.1': {}
+
+  '@fontsource/pirata-one@5.3.1': {}
 
   '@hookform/resolvers@5.2.2(react-hook-form@7.64.0(react@19.2.1))':
     dependencies:
