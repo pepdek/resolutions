@@ -1,59 +1,75 @@
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
+import { api, type Wall } from "./api";
+import { fmt } from "./dates";
 import { Shell } from "./Shell";
-
-const STEPS: [string, string][] = [
-  ["Declare it.", "One resolution. Out loud. To people who know exactly how this usually goes."],
-  ["Let them bet.", "Your friends pick the day you quit. Every bet is sealed. You see the odds, not the names."],
-  ["Stay alive.", "One tap a day proves you've still got a pulse. Miss two days in a row and you're dead. No appeals. No resurrections."],
-  ["Bury the doubters.", "Make it to February 15 and every friend who bet against you is wrong forever. Die, and whoever called it gets bragging rights for life."],
-];
+import { seedOf, Tomb } from "./Tomb";
 
 export default function Landing() {
   return (
-    <Shell title="Resolutions With Friends: the resolution death pool">
+    <Shell title="Resolutions With Friends: your friends bet on the day you quit" cta={false}>
       <section className="q-hero">
-        <p className="q-kicker">The resolution death pool · Season 2027</p>
-        <h1 className="q-h1">Your resolution is going to die.</h1>
-        <p className="q-lede">Your friends are betting on when. Post one resolution. They secretly pick its death date. Check in every day to stay alive. Make it to February 15 and every last doubter loses.</p>
-        <div className="q-row">
-          <Link href="/start" className="q-btn q-main">Start my death pool</Link>
-          <a href="#how" className="q-btn q-ghost">How it dies</a>
+        <div className="q-hero-copy">
+          <h1 className="q-h1">Your friends bet on the day you quit.</h1>
+          <p className="q-lede">Post your New Year's resolution. Friends secretly pick the date they think you'll give up. Check in once a day. Make it to Feb 15 and every one of them loses.</p>
+          <Link href="/start" className="q-btn q-main">Start your pool</Link>
+          <p className="q-fine">Free. No account. Takes about 20 seconds.</p>
         </div>
-        <div className="q-sample">
-          <p className="q-kicker red">Live odds · sample</p>
-          <p className="q-sample-res">“Run every single day.”</p>
-          <p className="q-sample-line">4 friends think I'm done by Jan 14.</p>
-          <p className="q-dim">Day 6 · 🔥 6-day streak · 1 believer</p>
-        </div>
+        <figure className="q-hero-art">
+          <Tomb e={{ title: "Run every day", dates: "Jan 1 – Jan 9", footer: "Sam called it" }} seed={3} className="q-tomb-svg" />
+          <figcaption>Example: four friends bet on this one. Sam picked Jan 9.</figcaption>
+        </figure>
       </section>
 
-      <section id="how" className="q-block">
-        <h2 className="q-h2">How it dies</h2>
-        <ol className="q-steps">
-          {STEPS.map(([h, b], i) => (
-            <li key={h}><span className="q-num">{String(i + 1).padStart(2, "0")}</span><div><h3>{h}</h3><p>{b}</p></div></li>
-          ))}
-        </ol>
-      </section>
+      <ol className="q-how">
+        <li><b>You post one resolution.</b> Send the link to your friends.</li>
+        <li><b>They each bet a date.</b> Bets are sealed.</li>
+        <li><b>You check in daily.</b> Miss two days in a row and it's over.</li>
+      </ol>
 
-      <section className="q-block q-split">
-        <div>
-          <p className="q-kicker red">Jan 8, 2027</p>
-          <h2 className="q-h2">Quitter's Day.</h2>
-          <p>The second Friday of January. The day the gym empties out and the kale goes bad. Your friends know about it. Some of them have already circled it.</p>
-        </div>
-        <div>
-          <p className="q-kicker">$5. Once.</p>
-          <h2 className="q-h2">Find out who buried you early.</h2>
-          <p>Bets are sealed. You can unseal every name for five dollars. Friendships have ended over less. That's not our problem.</p>
-        </div>
-      </section>
-
-      <section className="q-block">
-        <h2 className="q-h2">Day 1 is easy.</h2>
-        <p className="q-lede">Day 9 is where they bury you. Nobody needs a motivational poster. You need twelve people who'd love to watch you fail, and one button that says you didn't.</p>
-        <Link href="/start" className="q-btn q-main">Open the betting</Link>
-      </section>
+      <TheWall />
     </Shell>
+  );
+}
+
+function TheWall() {
+  const [wall, setWall] = useState<Wall | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const load = () => api.wall().then(w => live && setWall(w)).catch(() => live && setErr(true));
+    void load();
+    const t = window.setInterval(load, 30000);
+    return () => { live = false; window.clearInterval(t); };
+  }, []);
+
+  return (
+    <section className="q-wall" aria-labelledby="wall-h">
+      <div className="q-wall-head">
+        <h2 id="wall-h" className="q-h2">The wall</h2>
+        <p className="q-dim">Real resolutions that didn't make it, newest first. Updates live.</p>
+        {wall && (
+          <p className="q-stats">
+            <span><b>{wall.stats.alive.toLocaleString()}</b> still alive</span>
+            <span><b>{wall.stats.bets.toLocaleString()}</b> bets placed</span>
+            <span><b>{wall.stats.dead.toLocaleString()}</b> dead</span>
+          </p>
+        )}
+      </div>
+      {err && <p className="q-dim">The wall didn't load. Refresh in a minute.</p>}
+      {wall && !wall.dead.length && (
+        <p className="q-empty">Nothing here yet. The season starts Jan 1, and the first ones usually go within a week.</p>
+      )}
+      {wall && wall.dead.length > 0 && (
+        <ul className="q-graves">
+          {wall.dead.map(g => (
+            <li key={g.slug}>
+              <Tomb e={{ title: g.resolution, dates: `${fmt(g.start)} – ${fmt(g.died_on)}`, top: g.name.toUpperCase() }} seed={seedOf(g.slug)} className="q-tomb-svg" tilt={(seedOf(g.slug) % 7) - 3} />
+              <p>{g.days_alive} {g.days_alive === 1 ? "day" : "days"} · {g.bets} {g.bets === 1 ? "bet" : "bets"}{g.closest === 0 ? " · someone called the exact day" : ""}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

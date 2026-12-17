@@ -15,13 +15,16 @@ export type Pool = {
   winners: { name: string; d?: string; off?: number }[] | null; last_at: string | null;
 };
 
+export type Grave = { slug: string; name: string; resolution: string; start: string; died_on: string; days_alive: number; bets: number; closest: number | null };
+export type Wall = { dead: Grave[]; stats: { alive: number; dead: number; survived: number; bets: number } };
+
 const ERRORS: Record<string, string> = {
-  pool_closed: "Betting's closed. This one's already decided.",
+  pool_closed: "Betting is closed on this one.",
   bad_date: "Pick a date between today and Feb 15.",
   not_owner: "That's not your pool.",
-  not_started: "It hasn't started yet. Jan 1. Hold your horses.",
-  season_over: "Season's over. See you next January.",
-  no_pool: "That pool doesn't exist. Maybe it never did.",
+  not_started: "It starts Jan 1. Check-ins open then.",
+  season_over: "This season is over.",
+  no_pool: "That pool doesn't exist.",
 };
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
@@ -33,7 +36,7 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const body: any = await r.json().catch(() => null);
   if (!r.ok) {
     const code = Object.keys(ERRORS).find(k => String(body?.message ?? "").includes(k));
-    throw new Error(code ? ERRORS[code] : "Something died on our end. Try again.");
+    throw new Error(code ? ERRORS[code] : "Something broke on our end. Try again.");
   }
   return body as T;
 }
@@ -41,8 +44,9 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
 
 export const api = {
-  create: (name: string, resolution: string, startNow: boolean) =>
-    rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow }),
+  create: (name: string, resolution: string, startNow: boolean, onWall: boolean) =>
+    rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow, p_on_wall: onWall }),
+  wall: () => rpc<Wall>("wall_feed", {}),
   get: (slug: string, token?: string | null) => rpc<Pool | null>("get_pool", { p_slug: slug, p_token: token ?? null }),
   bet: (slug: string, name: string, quitOn: string | null) =>
     rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn }),

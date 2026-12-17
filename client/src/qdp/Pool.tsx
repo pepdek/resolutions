@@ -4,14 +4,7 @@ import { api, betKey, BUY_URL, FINISH, QUITTERS_DAY, store, tokenKey, type Pool 
 import { addDays, diff, fmt, maxDate } from "./dates";
 import { copy, downloadIcs, headline, poolUrl, shareCard, shareLink } from "./share";
 import { Button, Shell } from "./Shell";
-
-const ALIVE_LINES = [
-  "Noted. The doubters are sweating.",
-  "Pulse confirmed. Somebody just lost a little hope.",
-  "Still breathing. Disappointing for some.",
-  "Another day not dead. Weird flex. We'll allow it.",
-  "Logged. Your friends have been notified emotionally.",
-];
+import { seedOf, Tomb } from "./Tomb";
 
 export default function Pool() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -34,13 +27,12 @@ export default function Pool() {
   }, [slug, token]);
   useEffect(() => { if (token !== undefined) void load(); }, [load, token]);
 
-  if (pool === undefined) return <Shell><p className="q-dim">Checking for a pulse…</p></Shell>;
-  if (!pool) return <Shell><h1 className="q-h1 med">No pool here.</h1><p>{err || "Maybe it never existed. Maybe that's for the best."}</p><Link href="/start" className="q-btn q-main">Start your own</Link></Shell>;
+  if (pool === undefined) return <Shell><p className="q-dim">Loading…</p></Shell>;
+  if (!pool) return <Shell><h1 className="q-h1 med">No pool here.</h1><p>{err || "Check the link and try again."}</p><Link href="/start" className="q-btn q-main">Start your pool</Link></Shell>;
 
-  const title = `"${pool.resolution}" · ${pool.name}'s death pool`;
   return (
-    <Shell title={title}>
-      {pool.status === "dead" ? <Tombstone p={pool} /> :
+    <Shell title={`${pool.name}: ${pool.resolution} · Resolutions With Friends`}>
+      {pool.status === "dead" ? <Dead p={pool} /> :
         pool.status === "survived" ? <Survived p={pool} /> :
           pool.is_owner && token ? <Owner p={pool} token={token} setPool={setPool} isNew={isNew} /> :
             <Friend p={pool} setPool={setPool} />}
@@ -48,64 +40,58 @@ export default function Pool() {
   );
 }
 
-function useFlash(): [string, (s: string) => void] {
+function useNote(): [string, (s: string) => void] {
   const [m, setM] = useState("");
-  const show = useCallback((s: string) => { setM(s); window.setTimeout(() => setM(""), 3200); }, []);
+  const show = useCallback((s: string) => { setM(s); window.setTimeout(() => setM(""), 3500); }, []);
   return [m, show];
 }
 
-function Odds({ p }: { p: P }) {
-  const doubters = p.bets - p.believers;
+function Odds({ p, you }: { p: P; you?: boolean }) {
+  if (!p.bets) return <p className="q-odds">No bets yet.</p>;
   const max = Math.max(1, ...p.hist.map(h => h.n), p.believers);
   return (
-    <div className="q-card">
-      <p className="q-kicker">The odds</p>
-      <p className="q-big-line">{headline(p)}</p>
-      <p className="q-dim">{p.bets} {p.bets === 1 ? "bet" : "bets"} · {doubters} against · {p.believers} {p.believers === 1 ? "believer" : "believers"}
-        {p.earliest ? ` · earliest grave: ${fmt(p.earliest)}` : ""}</p>
-      {p.bets > 0 && (
-        <div className="q-bars" aria-label="Bets by date">
-          {p.hist.map(h => (
-            <div className="q-bar" key={h.d}>
-              <span className="q-bar-label">{fmt(h.d)}{h.d === QUITTERS_DAY ? " ☠" : ""}</span>
-              <span className="q-bar-fill" style={{ width: `${(h.n / max) * 100}%` }} />
-              <span className="q-bar-n">{h.n}</span>
-            </div>
-          ))}
-          {p.believers > 0 && (
-            <div className="q-bar believe">
-              <span className="q-bar-label">Never</span>
-              <span className="q-bar-fill" style={{ width: `${(p.believers / max) * 100}%` }} />
-              <span className="q-bar-n">{p.believers}</span>
-            </div>
-          )}
-        </div>
-      )}
+    <div className="q-odds-wrap">
+      <p className="q-odds">{headline(p, you ? "you" : "them")}</p>
+      <div className="q-bars" aria-label="Bets by date">
+        {p.hist.map(h => (
+          <div className="q-bar" key={h.d}>
+            <span>{fmt(h.d)}</span>
+            <i style={{ width: `${(h.n / max) * 100}%` }} />
+            <b>{h.n}</b>
+          </div>
+        ))}
+        {p.believers > 0 && (
+          <div className="q-bar yes"><span>Makes it</span><i style={{ width: `${(p.believers / max) * 100}%` }} /><b>{p.believers}</b></div>
+        )}
+      </div>
     </div>
   );
 }
 
 function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p: P) => void; isNew: boolean }) {
-  const [flash, show] = useFlash();
+  const [note, show] = useNote();
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
   const started = p.today >= p.start;
-  const missed = p.last ? diff(p.today, p.last) : started ? diff(p.today, p.start) + 1 : 0;
+  const since = p.last ?? addDays(p.start, -1);
+  const missedYesterday = started && !p.checked_today && diff(p.today, since) >= 2;
+  const day = started ? diff(p.today, p.start) + 1 : 0;
+  const privateLink = `${poolUrl(p.slug)}?k=${token}`;
 
   async function checkIn() {
     setBusy(true);
-    try { setPool(await api.checkIn(p.slug, token)); show(ALIVE_LINES[Math.floor(Math.random() * ALIVE_LINES.length)]); }
+    try { setPool(await api.checkIn(p.slug, token)); show("Checked in. Somebody just lost a little hope."); }
     catch (e) { show((e as Error).message); }
     setBusy(false);
   }
   async function quit() {
-    if (!confirm("Quit? This kills it for good. Whoever bet closest to today wins.")) return;
+    if (!confirm("Quit for good? The friend whose date is closest to today wins.")) return;
     setPool(await api.quit(p.slug, token));
   }
   const tryReveal = useCallback(async (quiet = false) => {
     const r = await api.reveal(p.slug, token);
-    if (r.revealed) { setPaying(false); setPool(await api.get(p.slug, token) as P); show("Unsealed. Brace yourself."); }
-    else if (!quiet) show(r.error === "payments_not_configured" ? "Payments aren't switched on yet. Try again soon." : "No payment found yet. Give it a few seconds.");
+    if (r.revealed) { setPaying(false); setPool(await api.get(p.slug, token) as P); }
+    else if (!quiet) show(r.error === "payments_not_configured" ? "Payments aren't switched on yet." : "No payment found yet. Give it a few seconds.");
   }, [p.slug, token, setPool, show]);
   useEffect(() => {
     if (!paying) return;
@@ -114,214 +100,195 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
     return () => window.removeEventListener("focus", onFocus);
   }, [paying, tryReveal]);
 
-  let warning = "";
-  if (started && !p.checked_today) {
-    if (missed >= 2) warning = "You missed yesterday. Miss today and you're dead. We're done reminding you. Your friends aren't done betting.";
-    else if (p.last) warning = "You haven't checked in today. Somebody out there is refreshing this page, hoping.";
-  }
-
   return (
-    <div className="q-stack">
+    <div className="q-pool">
       {isNew && (
-        <div className="q-card q-hot">
-          <p className="q-kicker">It's official. You can't take it back.</p>
-          <p className="q-big-line">Now send it to the people who doubt you most.</p>
+        <div className="q-new">
+          <p><b>Your pool is open.</b> Send the link to the friends most likely to bet against you.</p>
           <div className="q-row">
-            <Button onClick={() => shareLink(p).then(r => show(r === "copied" ? "Link copied. Go ruin a group chat." : "Sent."))}>Send the betting link</Button>
+            <Button onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Share link with friends</Button>
+            <a className="q-btn q-plain" href={`sms:?&body=${encodeURIComponent(`My private Resolutions With Friends link (check in here): ${privateLink}`)}`}>Text myself my private link</a>
           </div>
         </div>
       )}
 
-      <div>
-        <p className="q-kicker">{p.name} will</p>
-        <h1 className="q-h1 res">“{p.resolution}”</h1>
-      </div>
+      <p className="q-eyebrow">{p.name}'s resolution</p>
+      <h1 className="q-h1 res">{p.resolution}</h1>
 
-      <div className="q-card q-pulse">
+      <div className="q-today">
         {!started ? (
-          <>
-            <p className="q-kicker">The clock starts {fmt(p.start)}</p>
-            <p className="q-big-line">Betting is open. Dying isn't. Yet.</p>
-            <p className="q-dim">Use the next {diff(p.start, p.today)} days to collect as many doubters as you can.</p>
-          </>
+          <p className="q-big">Starts {fmt(p.start)}. Friends can bet now.</p>
         ) : (
           <>
-            <div className="q-streak"><span className="q-streak-n">{p.streak}</span><span>day streak 🔥<br /><span className="q-dim">{p.days_alive} {p.days_alive === 1 ? "day" : "days"} alive total</span></span></div>
-            {warning && <p className="q-warn">{warning}</p>}
+            <p className="q-day">Day {day}<span>{p.streak}-day streak</span></p>
+            {missedYesterday && <p className="q-warn">You missed yesterday. Miss today and it's over.</p>}
             {p.checked_today
-              ? <p className="q-big-line">Alive today. Come back tomorrow.</p>
-              : <Button onClick={checkIn} disabled={busy}>{busy ? "Checking pulse…" : "I'm still alive"}</Button>}
-            {p.nudges > 0 && <p className="q-dim">{p.nudges} “don't you dare”s from friends.</p>}
+              ? <p className="q-big done">Checked in for today.</p>
+              : <Button onClick={checkIn} disabled={busy}>{busy ? "Saving…" : "Check in for today"}</Button>}
           </>
         )}
-        {flash && <p className="q-flash" role="status">{flash}</p>}
+        {note && <p className="q-note" role="status">{note}</p>}
       </div>
 
-      <Odds p={p} />
+      <Odds p={p} you />
+      {p.nudges > 0 && <p className="q-dim">{p.nudges} {p.nudges === 1 ? "nudge" : "nudges"} from friends.</p>}
 
       <div className="q-row">
-        <Button onClick={() => shareCard(p).then(r => show(r === "downloaded" ? "Card saved, caption copied." : "Shared."))}>Share my odds</Button>
-        <Button kind="ghost" onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Copy betting link</Button>
+        <Button kind="plain" onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Share link</Button>
+        <Button kind="plain" onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
       </div>
 
-      <div className="q-card">
-        <p className="q-kicker">Sealed bets</p>
-        {p.revealed ? (
-          <>
-            <p className="q-big-line">The names. You asked for this.</p>
-            <ul className="q-names">
-              {(p.guesses ?? []).map((g, i) => <li key={i}><b>{g.name}</b><span>{g.d ? `dead by ${fmt(g.d)}` : "believes in you"}</span></li>)}
-              {!p.guesses?.length && <li className="q-dim">No bets yet. New ones show up here as they come in.</li>}
-            </ul>
-          </>
-        ) : (
-          <>
-            <p className="q-big-line">$5. Find out who buried you early.</p>
-            <p className="q-dim">Unseals every name, including bets placed later. One time.</p>
+      {p.revealed && (
+        <div className="q-names">
+          <h2 className="q-h3">Who bet what</h2>
+          <ul>
+            {(p.guesses ?? []).map((g, i) => <li key={i}><b>{g.name}</b><span>{g.d ? fmt(g.d) : "Makes it"}</span></li>)}
+            {!p.guesses?.length && <li className="q-dim">No bets yet.</li>}
+          </ul>
+        </div>
+      )}
+
+      <details className="q-more">
+        <summary>More</summary>
+        {!p.revealed && (
+          <div>
+            <h2 className="q-h3">See who bet what</h2>
+            <p className="q-dim">$5, one time. Shows every name, including bets placed later.</p>
             <div className="q-row">
-              <a className="q-btn q-main" href={`${BUY_URL}?client_reference_id=${p.slug}`} target="_blank" rel="noopener" onClick={() => setPaying(true)}>Unseal the names · $5</a>
-              {paying && <Button kind="ghost" onClick={() => tryReveal()}>I paid. Unseal.</Button>}
+              <a className="q-btn q-plain" href={`${BUY_URL}?client_reference_id=${p.slug}`} target="_blank" rel="noopener" onClick={() => setPaying(true)}>Pay $5 to see names</a>
+              {paying && <Button kind="plain" onClick={() => tryReveal()}>I've paid</Button>}
             </div>
-          </>
+          </div>
         )}
-      </div>
-
-      <div className="q-card">
-        <p className="q-kicker">Don't rely on willpower. It's already lying to you.</p>
-        <p>We'll remind you at the same time you checked in last. If you showed up at 8:12pm yesterday, you're free at 8:12pm today.</p>
-        <Button kind="ghost" onClick={() => downloadIcs(p)}>Add daily reminder to calendar</Button>
-      </div>
-
-      <div className="q-card q-quiet">
-        <p className="q-kicker">Your secret owner link</p>
-        <p className="q-dim">Only key to this pool. Save it somewhere you'll find on day 30. Don't send it to anyone.</p>
-        <Button kind="ghost" onClick={() => copy(`${poolUrl(p.slug)}?k=${token}`).then(() => show("Owner link copied. Guard it."))}>Copy owner link</Button>
-        {started && <div className="q-row end"><Button kind="danger" onClick={quit}>I quit.</Button></div>}
-      </div>
+        <div>
+          <h2 className="q-h3">Daily reminder</h2>
+          <p className="q-dim">Adds a reminder to your calendar at the time you last checked in.</p>
+          <Button kind="plain" onClick={() => downloadIcs(p)}>Add to calendar</Button>
+        </div>
+        <div>
+          <h2 className="q-h3">Your private link</h2>
+          <p className="q-dim">Anyone with this link can check in as you. Keep it to yourself.</p>
+          <div className="q-row">
+            <Button kind="plain" onClick={() => copy(privateLink).then(() => show("Private link copied."))}>Copy private link</Button>
+            <a className="q-btn q-plain" href={`sms:?&body=${encodeURIComponent(privateLink)}`}>Text it to myself</a>
+          </div>
+        </div>
+        {started && (
+          <div>
+            <h2 className="q-h3">Quit</h2>
+            <Button kind="danger" onClick={quit}>I quit</Button>
+          </div>
+        )}
+      </details>
     </div>
   );
 }
 
 function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
-  const [flash, show] = useFlash();
+  const [note, show] = useNote();
   const saved = (() => { try { return JSON.parse(store.get(betKey(p.slug)) ?? "null") as { name: string; d: string | null } | null; } catch { return null; } })();
   const [mine, setMine] = useState(saved);
   const [editing, setEditing] = useState(!saved);
   const [name, setName] = useState(saved?.name ?? store.get("qdp:name") ?? "");
-  const minD = maxDate(addDays(p.today, 1) > p.ends ? p.ends : addDays(p.today, 1), p.start);
+  const first = maxDate(p.today, p.start);
+  const minD = addDays(p.today, 1) > p.ends ? p.ends : maxDate(addDays(p.today, 1), p.start);
   const [pick, setPick] = useState<string | null>(saved?.d ?? maxDate(QUITTERS_DAY, minD));
   const [busy, setBusy] = useState(false);
   const started = p.today >= p.start;
 
-  const quick: [string, string | null][] = [
-    [`${fmt(addDays(maxDate(p.today, p.start), 2))}`, addDays(maxDate(p.today, p.start), 2)],
-    ["Quitter's Day ☠", QUITTERS_DAY],
+  const quick = ([
+    [fmt(addDays(first, 2)), addDays(first, 2)],
+    ["Quitter's Day, Jan 8", QUITTERS_DAY],
     ["Jan 31", "2027-01-31"],
-    ["Never. They'll make it.", null],
-  ].filter(([, d]) => d === null || (d >= minD && d <= p.ends)) as [string, string | null][];
+    ["They make it", null],
+  ] as [string, string | null][]).filter(([, d], i, all) => (d === null || (d >= minD && d <= p.ends)) && all.findIndex(([, x]) => x === d) === i);
 
   async function bet(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) { show("Put your name on it. Cowards bet anonymously. Well, sealed. Same thing."); return; }
+    if (!name.trim()) { show("Add your name."); return; }
     setBusy(true);
     try {
       setPool(await api.bet(p.slug, name.trim(), pick));
       const m = { name: name.trim(), d: pick };
       store.set(betKey(p.slug), JSON.stringify(m)); store.set("qdp:name", name.trim());
       setMine(m); setEditing(false);
-      show(pick ? "Sealed. Now act supportive." : "Bold. Sealed.");
     } catch (e) { show((e as Error).message); }
     setBusy(false);
   }
-  async function nudge() { setPool(await api.nudge(p.slug)); show("Sent. They'll feel it."); }
+  async function nudge() { setPool(await api.nudge(p.slug)); show(`Nudge sent to ${p.name}.`); }
 
   return (
-    <div className="q-stack">
-      <div>
-        <p className="q-kicker">{p.name} swears they will</p>
-        <h1 className="q-h1 res">“{p.resolution}”</h1>
-        <p className="q-dim">{started ? `Day ${diff(p.today, p.start) + 1}. ${p.streak > 0 ? `${p.streak}-day streak. Still breathing.` : "No pulse today. Yet."}` : `The clock starts ${fmt(p.start)}. Betting's open now.`}</p>
-      </div>
+    <div className="q-pool">
+      <p className="q-eyebrow">{p.name}'s resolution</p>
+      <h1 className="q-h1 res">{p.resolution}</h1>
+      <p className="q-dim">{started ? `Day ${diff(p.today, p.start) + 1}. ${p.checked_today ? "Checked in today." : "Hasn't checked in today."}` : `Starts ${fmt(p.start)}.`}</p>
 
       {editing ? (
-        <form className="q-card q-hot q-form" onSubmit={bet}>
-          <p className="q-kicker">Place your bet</p>
-          <p className="q-big-line">When does {p.name} quit?</p>
+        <form className="q-form q-bet" onSubmit={bet}>
+          <h2 className="q-h2">When will {p.name} quit?</h2>
           <div className="q-chips">
-            {quick.map(([l, d]) => <button type="button" key={l} className={`q-chip ${pick === d ? "on" : ""}`} onClick={() => setPick(d)}>{l}</button>)}
+            {quick.map(([l, d]) => <button type="button" key={l} className={`q-chip ${pick === d ? "on" : ""}`} aria-pressed={pick === d} onClick={() => setPick(d)}>{l}</button>)}
           </div>
-          <label>Or pick the exact day
+          <label>Or pick a date
             <input type="date" min={minD} max={p.ends} value={pick ?? ""} onChange={e => setPick(e.target.value || null)} />
           </label>
           <label>Your name
-            <input value={name} maxLength={24} onChange={e => setName(e.target.value)} placeholder="Sam" />
+            <input value={name} maxLength={24} onChange={e => setName(e.target.value)} placeholder="Sam" autoComplete="given-name" />
           </label>
-          <p className="q-dim">Bets are sealed. {p.name} can pay $5 to see who bet what. Choose accordingly.</p>
-          <Button type="submit" disabled={busy}>{busy ? "Sealing…" : pick ? `Seal it: dead by ${fmt(pick)}` : "Seal it: they'll make it"}</Button>
+          <p className="q-fine">Bets are sealed. {p.name} can pay $5 to see who bet what, so choose wisely.</p>
+          <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Place my bet"}</Button>
         </form>
       ) : (
-        <div className="q-card q-hot">
-          <p className="q-kicker">Your sealed bet</p>
-          <p className="q-big-line">{mine?.d ? `Dead by ${fmt(mine.d)}.` : `${p.name} makes it to ${fmt(FINISH)}.`}</p>
+        <div className="q-mybet">
+          <p className="q-big">Your bet: {mine?.d ? fmt(mine.d) : `${p.name} makes it to ${fmt(FINISH)}`}.</p>
           <div className="q-row">
-            <Button onClick={nudge}>👊 Send a “don't you dare”</Button>
-            <Button kind="ghost" onClick={() => setEditing(true)}>Change bet</Button>
+            <Button onClick={nudge}>Nudge {p.name}</Button>
+            <Button kind="plain" onClick={() => setEditing(true)}>Change my bet</Button>
           </div>
         </div>
       )}
-      {flash && <p className="q-flash" role="status">{flash}</p>}
+      {note && <p className="q-note" role="status">{note}</p>}
 
       <Odds p={p} />
 
-      <div className="q-card">
-        <p className="q-kicker">Fair's fair</p>
-        <p className="q-big-line">Now let them bet on you.</p>
-        <p className="q-dim">You just bet on a friend's failure. Least you can do is offer up your own.</p>
-        <div className="q-row">
-          <Link href="/start" className="q-btn q-main">Start my death pool</Link>
-          <Button kind="ghost" onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Bring more bettors</Button>
-        </div>
+      <div className="q-yours">
+        <p><b>Got a resolution of your own?</b> Let your friends bet on you.</p>
+        <Link href="/start" className="q-btn q-plain">Start your pool</Link>
       </div>
     </div>
   );
 }
 
-function Tombstone({ p }: { p: P }) {
-  const [flash, show] = useFlash();
+function Dead({ p }: { p: P }) {
+  const [note, show] = useNote();
+  const w = p.winners?.[0];
   return (
-    <div className="q-stack">
-      <div className="q-tomb">
-        <p className="q-kicker red">Here lies</p>
-        <h1 className="q-h1 res">“{p.resolution}”</h1>
-        <p className="q-tomb-dates">{fmt(p.start)} – {fmt(p.died_on)}</p>
-        <p>Lived {p.days_alive} {p.days_alive === 1 ? "day" : "days"}. Survived by {p.bets} {p.bets === 1 ? "friend" : "friends"} who placed bets.</p>
-        <p className="q-big-line">{headline(p)}</p>
-        {p.winners?.[0] && <p className="q-dim">{p.winners.map(w => w.name).join(", ")} {p.winners[0].off === 0 ? "nailed the exact day." : `missed by ${p.winners[0].off} ${p.winners[0].off === 1 ? "day" : "days"}.`}</p>}
+    <div className="q-pool center">
+      <Tomb e={{ title: p.resolution, dates: `${fmt(p.start)} – ${fmt(p.died_on)}`, footer: w ? `${w.name} called it` : undefined, top: `${p.name.toUpperCase()}'S` }} seed={seedOf(p.slug)} className="q-tomb-svg big" />
+      <p className="q-big">Lasted {p.days_alive} {p.days_alive === 1 ? "day" : "days"}. {p.bets} {p.bets === 1 ? "friend" : "friends"} bet.</p>
+      {w && <p className="q-dim">{p.winners!.map(x => x.name).join(" and ")} {w.off === 0 ? "picked the exact day." : `${p.winners!.length > 1 ? "were" : "was"} closest, ${w.off} ${w.off === 1 ? "day" : "days"} off.`}</p>}
+      <div className="q-row center">
+        <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
+        <Link href="/start" className="q-btn q-plain">{p.is_owner ? "Start a new one" : "Start your pool"}</Link>
       </div>
-      <div className="q-row">
-        <Button onClick={() => shareCard(p).then(r => show(r === "downloaded" ? "Tombstone saved." : "Shared."))}>Share the tombstone</Button>
-        <Link href="/start" className="q-btn q-ghost">{p.is_owner ? "Rise again" : "Start my own pool"}</Link>
-      </div>
-      {flash && <p className="q-flash" role="status">{flash}</p>}
+      {note && <p className="q-note" role="status">{note}</p>}
     </div>
   );
 }
 
 function Survived({ p }: { p: P }) {
-  const [flash, show] = useFlash();
+  const [note, show] = useNote();
+  const wrong = p.bets - p.believers;
   return (
-    <div className="q-stack">
-      <div className="q-tomb alive">
-        <p className="q-kicker">Unkillable</p>
-        <h1 className="q-h1 res">“{p.resolution}”</h1>
-        <p className="q-big-line">{p.name} made it to {fmt(p.ends)}. {headline(p)}</p>
-        {!!p.winners?.length && <p className="q-dim">Believers: {p.winners.map(w => w.name).join(", ")}. Buy them a drink.</p>}
+    <div className="q-pool center">
+      <Tomb e={{ title: "Nobody", dates: `${fmt(p.start)} – ${fmt(p.ends)}`, footer: `${wrong} ${wrong === 1 ? "friend was" : "friends were"} wrong` }} seed={seedOf(p.slug)} className="q-tomb-svg big" />
+      <p className="q-big">{p.name} made it to {fmt(p.ends)}: {p.resolution}.</p>
+      {!!p.winners?.length && <p className="q-dim">Believed the whole time: {p.winners.map(x => x.name).join(", ")}.</p>}
+      <div className="q-row center">
+        <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
+        <Link href="/start" className="q-btn q-plain">Start your pool</Link>
       </div>
-      <div className="q-row">
-        <Button onClick={() => shareCard(p).then(r => show(r === "downloaded" ? "Card saved." : "Shared."))}>Rub it in</Button>
-        <Link href="/start" className="q-btn q-ghost">Start my own pool</Link>
-      </div>
-      {flash && <p className="q-flash" role="status">{flash}</p>}
+      {note && <p className="q-note" role="status">{note}</p>}
     </div>
   );
 }
