@@ -4,6 +4,7 @@ import { isGuide, renderGuide } from "./guideMeta";
 import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
 import { previewImage, renderSharePage } from "./shareMeta";
+import { poolImage, poolKey, renderPoolPage } from "./poolMeta";
 
 const APEX = "resolutionswithfriends.com";
 const REDIRECT_HOSTS = new Set([`www.${APEX}`, `pool.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
@@ -22,12 +23,19 @@ export default {
     if (url.pathname === "/wall.md") return wallMarkdown();
     const cal = url.pathname.match(/^\/cal\/([A-Za-z0-9_-]{6,20})\/(owner|witness)\.ics$/);
     if (cal) return calendarFile(cal[1], cal[2] as "owner" | "witness");
+    const pog = url.pathname.match(/^\/og\/pool\/([a-z0-9]{4,12})\.png$/i);
+    if (pog) return (await poolImage(pog[1]).catch(() => null)) ?? env.ASSETS.fetch(new URL("/og.png", url));
     const og = url.pathname.match(/^\/og\/([A-Za-z0-9_-]{4,32})\.png$/);
     if (og) return (await previewImage(og[1])) ?? env.ASSETS.fetch(new URL("/og.png", url));
     // Invite links are what gets texted, so they carry the same preview.
     const share = url.pathname.match(/^\/(?:r|join)\/([A-Za-z0-9_-]{4,32})\/?$/);
     if (share) {
       const page = await renderSharePage(share[1], await env.ASSETS.fetch(new URL("/", url)));
+      if (page) return page;
+    }
+    const pk = request.method === "GET" && !url.pathname.includes(".") && !isGuide(url.pathname) ? poolKey(url.pathname) : null;
+    if (pk) {
+      const page = await renderPoolPage(pk, await env.ASSETS.fetch(new URL("/", url)));
       if (page) return page;
     }
     if (isGuide(url.pathname)) return renderGuide(url.pathname, await env.ASSETS.fetch(new URL("/", url)));

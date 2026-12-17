@@ -20,10 +20,12 @@ export default function Landing() {
     <Shell title="Resolutions With Friends: your friends bet on the day you quit" cta={false}>
       <section className="q-hero">
         <div className="q-hero-copy">
+          <p className="q-kicker">Most resolutions die quietly. Yours won't.</p>
           <h1 className="q-h1">Your friends bet on the day you quit.</h1>
           <p className="q-lede">It's a baby due-date pool for your New Year's resolution. Friends pick the day they think you'll give up. You check in once a day. Make it to Feb 15 and they all lose.</p>
           <Link href="/start" className="q-btn q-main">Start your pool</Link>
           <p className="q-fine">Free for you and everyone who bets. No account.</p>
+          <p className="q-why">Why it works: you'll quit on yourself. You won't quit while Sam is waiting for Jan 8.</p>
         </div>
         <figure className="q-hero-cal">
           <div className="q-demo-head">

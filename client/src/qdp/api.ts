@@ -15,7 +15,7 @@ export type Pool = {
   streak: number; last: string | null; checked_today: boolean | null; days_alive: number;
   nudges: number; bets: number; believers: number; earliest: string | null; median: string | null;
   hist: { d: string; n: number }[]; is_owner: boolean; revealed: boolean;
-  guesses: { name: string | null; anon: boolean; d: string | null }[];
+  guesses: { name: string | null; x?: string | null; anon: boolean; d: string | null }[]; x: string | null;
   days: { d: string; k: "checkin" | "shield" }[]; handle: string | null; shields: number; shields_left: number; anons: number;
   winners: { name: string | null; d?: string; off?: number }[] | null; last_at: string | null;
 };
@@ -48,15 +48,20 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   return body as T;
 }
 
+/** "@Pep_Dekker", "x.com/pep_dekker" or "pep_dekker" all become "pep_dekker"; anything else becomes null. */
+export function cleanX(v: string): string | null {
+  const h = v.trim().replace(/^https?:\/\/(www\.)?(x|twitter)\.com\//i, "").replace(/^@/, "").split(/[/?#]/)[0];
+  return /^[A-Za-z0-9_]{1,15}$/.test(h) ? h : null;
+}
 const tz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
 
 export const api = {
-  create: (name: string, resolution: string, startNow: boolean, onWall: boolean) =>
-    rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow, p_on_wall: onWall }),
+  create: (name: string, resolution: string, startNow: boolean, onWall: boolean, x: string) =>
+    rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow, p_on_wall: onWall, p_x: cleanX(x) }),
   wall: () => rpc<Wall>("wall_feed", {}),
   get: (slug: string, token?: string | null) => rpc<Pool | null>("get_pool", { p_slug: slug, p_token: token ?? null }),
-  bet: (slug: string, name: string, quitOn: string | null, anon: boolean, email: string) =>
-    rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn, p_anon: anon, p_email: email || null }),
+  bet: (slug: string, name: string, quitOn: string | null, anon: boolean, email: string, x: string) =>
+    rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn, p_anon: anon, p_email: email || null, p_x: anon ? null : cleanX(x) }),
   handleAvailable: (h: string) => rpc<boolean>("handle_available", { p_handle: h }),
   checkIn: (slug: string, token: string) => rpc<Pool>("check_in", { p_slug: slug, p_token: token }),
   quit: (slug: string, token: string) => rpc<Pool>("quit_pool", { p_slug: slug, p_token: token }),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
-import { api, betKey, BUY, FINISH, store, tokenKey, type Pool as P } from "./api";
-import { Calendar, DayList } from "./Calendar";
+import { api, betKey, BUY, cleanX, FINISH, store, tokenKey, type Pool as P } from "./api";
+import { Calendar, DayList, Face } from "./Calendar";
 import { addDays, diff, fmt } from "./dates";
 import { Grave, graveStage } from "./Grave";
 import { copy, downloadIcs, headline, poolUrl, shareCard, shareLink } from "./share";
@@ -45,6 +45,15 @@ export default function Pool() {
           pool.is_owner && token ? <Owner p={pool} token={token} setPool={setPool} isNew={isNew} /> :
             <Friend p={pool} setPool={setPool} />}
     </Shell>
+  );
+}
+
+function Who({ p }: { p: P }) {
+  return (
+    <div className="q-who">
+      <Face name={p.name} x={p.x} size={34} />
+      <span>{p.name}'s resolution{p.x && <a className="q-dim" href={`https://x.com/${p.x}`} target="_blank" rel="noopener"> @{p.x}</a>}</span>
+    </div>
   );
 }
 
@@ -129,7 +138,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
         </div>
       )}
 
-      <p className="q-eyebrow">{p.name}'s resolution</p>
+      <Who p={p} />
       <h1 className="q-h1 res">{p.resolution}</h1>
 
       <div className="q-today">
@@ -213,6 +222,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
   const [pick, setPick] = useState<string | null | undefined>(saved ? saved.d : undefined);
   const [anon, setAnon] = useState(false);
   const [email, setEmail] = useState("");
+  const [x, setX] = useState(store.get("qdp:x") ?? "");
   const [sel, setSel] = useState<string | null>(saved?.d ?? busiest(p));
   const [busy, setBusy] = useState(false);
   const started = p.today >= p.start;
@@ -225,7 +235,8 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
     if (!name.trim()) { show("Add your name."); return; }
     setBusy(true);
     try {
-      setPool(await api.bet(p.slug, name.trim(), pick, anon, email.trim()));
+      setPool(await api.bet(p.slug, name.trim(), pick, anon, email.trim(), x));
+      store.set("qdp:x", cleanX(x) ?? "");
       const m = { name: name.trim(), d: pick };
       store.set(betKey(p.slug), JSON.stringify(m)); store.set("qdp:name", name.trim());
       setMine(m); setEditing(false);
@@ -236,7 +247,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
 
   return (
     <div className="q-pool">
-      <p className="q-eyebrow">{p.name}'s resolution</p>
+      <Who p={p} />
       <h1 className="q-h1 res">{p.resolution}</h1>
       <p className="q-dim">{started ? `Day ${diff(p.today, p.start) + 1}. ${p.checked_today ? "Checked in today." : "Hasn't checked in today."}` : `Starts ${fmt(p.start)}.`}</p>
       {started && graveStage(p) > 0 && <Grave stage={graveStage(p)} className="q-grave" />}
@@ -248,11 +259,16 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
           <Calendar start={p.start} ends={p.ends} today={p.today} bets={p.guesses} days={p.days} selected={pick ?? sel} onSelect={choose} />
           <DayList d={sel} bets={p.guesses} believers={p.guesses.filter(g => !g.d)} />
           <button type="button" className={`q-chip ${pick === null ? "on" : ""}`} aria-pressed={pick === null} onClick={() => setPick(null)}>They make it to {fmt(FINISH)}</button>
-          <label>Your name
-            <input value={name} maxLength={24} onChange={e => setName(e.target.value)} placeholder="Sam" autoComplete="given-name" />
-          </label>
+          <div className="q-two">
+            <label>Your name
+              <input value={name} maxLength={24} onChange={e => setName(e.target.value)} placeholder="Sam" autoComplete="given-name" />
+            </label>
+            {!anon && <label><span>X handle <span className="q-opt">optional</span></span>
+              <input value={x} maxLength={40} onChange={e => setX(e.target.value)} placeholder="@you" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+            </label>}
+          </div>
           <label className="q-check"><input type="checkbox" checked={anon} onChange={e => setAnon(e.target.checked)} /> Bet anonymously (shows as "?" on the calendar)</label>
-          <label>Email me when something happens <span className="q-opt">optional</span>
+          <label><span>Email me when something happens <span className="q-opt">optional</span></span>
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" />
           </label>
           <Button type="submit" disabled={busy}>{busy ? "Saving…" : pick === undefined ? "Pick a date first" : pick ? `Bet on ${fmt(pick)}` : "Bet they make it"}</Button>

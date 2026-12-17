@@ -19,6 +19,7 @@ export function Shell({ children, title, cta = true }: { children: ReactNode; ti
       </div>
       <div className="q-page">{children}</div>
       <div className="q-foot">
+        <p className="q-foot-line">The gravedigger is already digging. Don't give him the satisfaction.</p>
         <p>Made in Tacoma by Pep. Bets are for bragging rights. No money changes hands between friends.</p>
         <p><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></p>
       </div>

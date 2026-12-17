@@ -1,9 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { QUITTERS_DAY } from "./api";
 import { addDays, fmt } from "./dates";
 
 // Baby-due-date-pool style calendar: every friend's pick sits on its day.
-export type Bet = { name: string | null; anon?: boolean; d: string | null };
+export type Bet = { name: string | null; x?: string | null; anon?: boolean; d: string | null };
 export type CalProps = {
   start: string; ends: string; today: string;
   bets: Bet[]; days?: { d: string; k: "checkin" | "shield" }[];
@@ -50,9 +50,7 @@ export function Calendar({ start, ends, today, bets, days = [], diedOn, selected
             {dead && <svg className="q-cal-tomb" viewBox="0 0 20 22" aria-hidden="true"><path d="M3 21 L3 9 C3 1.5 17 1.5 17 9 L17 21 Z" fill="#d9d4c7" stroke="#1d1b18" strokeWidth="1.6" /><path d="M7.5 10h5M10 7.5v6" stroke="#1d1b18" strokeWidth="1.3" /></svg>}
             {list.length > 0 && (
               <span className="q-cal-chips" aria-hidden="true">
-                {list.slice(0, 3).map((b, j) => (
-                  <i key={j} style={{ background: b.name ? tone(b.name) : "#9a958a" }}>{b.name ? initials(b.name) : "?"}</i>
-                ))}
+                {list.slice(0, 3).map((b, j) => <Face key={j} name={b.name} x={b.x} />)}
                 {list.length > 3 && <i className="more">+{list.length - 3}</i>}
               </span>
             )}
@@ -64,6 +62,14 @@ export function Calendar({ start, ends, today, bets, days = [], diedOn, selected
       })}
     </div>
   );
+}
+
+/** A friend's face: their X profile picture when they gave a handle, otherwise initials. */
+export function Face({ name, x, size }: { name: string | null; x?: string | null; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  const style = { background: name ? tone(name) : "#9a958a", ...(size ? { width: size, height: size, fontSize: size * 0.38 } : {}) };
+  if (x && !broken) return <i className="q-face" style={style}><img src={`https://unavatar.io/x/${x}?fallback=false`} alt="" loading="lazy" onError={() => setBroken(true)} /></i>;
+  return <i className="q-face" style={style}>{name ? initials(name) : "?"}</i>;
 }
 
 export function DayList({ d, bets, believers }: { d: string | null; bets: Bet[]; believers?: Bet[] }) {

@@ -10,7 +10,7 @@ type Face = keyof typeof atlas;
 const glyphs = (f: Face) => atlas[f].g as unknown as Record<string, Glyph>;
 
 const W = 1200, H = 630, PAD = 60;
-const BG = [238, 242, 248], INKS = [[16, 22, 54], [65, 75, 107], [36, 56, 214]];
+const BG = [243, 239, 230], INKS = [[29, 27, 24], [107, 102, 92], [19, 117, 109]];
 const GOLD = [242, 193, 78];
 const INK = 0, MUTED = 1, BLUE = 2;
 /** A fourth ramp runs from gold to ink, for type set on the founding member's gold. */
@@ -66,9 +66,9 @@ function headline(s: string) {
   return { face: "small" as const, lines: small, step: 54 };
 }
 
-export type Preview = { founder?: boolean; top: string; lead: string; goal: string; middle: string; price: string };
+export type Preview = { founder?: boolean; top: string; lead: string; goal: string; middle: string; price: string; cta?: string };
 
-export function paint({ founder, top, lead, goal, middle, price }: Preview) {
+export function paint({ founder, top, lead, goal, middle, price, cta }: Preview) {
   // Each row starts with PNG's filter byte, left at 0.
   const px = new Uint8Array((W + 1) * H);
   if (founder) {
@@ -94,7 +94,7 @@ export function paint({ founder, top, lead, goal, middle, price }: Preview) {
     }
   }
   // Short entries leave room for the question that gets people to reply.
-  if (price && y < 500) text(px, "What would you trade?", "small", PAD, H - 50, BLUE);
+  if (price && y < 500) text(px, cta ?? "What would you trade?", "small", PAD, H - 50, BLUE);
   return px;
 }
 
