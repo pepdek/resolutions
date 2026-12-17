@@ -48,7 +48,7 @@ function TheWall() {
       <div className="q-wall-head">
         <h2 id="wall-h" className="q-h2">The wall</h2>
         <p className="q-dim">Real resolutions that didn't make it, newest first. Updates live.</p>
-        {wall && (
+        {wall && wall.stats.alive + wall.stats.dead >= 25 && (
           <p className="q-stats">
             <span><b>{wall.stats.alive.toLocaleString()}</b> still alive</span>
             <span><b>{wall.stats.bets.toLocaleString()}</b> bets placed</span>
@@ -58,7 +58,7 @@ function TheWall() {
       </div>
       {err && <p className="q-dim">The wall didn't load. Refresh in a minute.</p>}
       {wall && !wall.dead.length && (
-        <p className="q-empty">Nothing here yet. The season starts Jan 1, and the first ones usually go within a week.</p>
+        <p className="q-empty">Nothing here yet. The season starts Jan 1.</p>
       )}
       {wall && wall.dead.length > 0 && (
         <ul className="q-graves">
