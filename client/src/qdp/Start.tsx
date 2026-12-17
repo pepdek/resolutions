@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { api, cleanX, store, tokenKey } from "./api";
-import { Face } from "./Calendar";
+import { Calendar, Face, type Bet } from "./Calendar";
 import { Button, Shell } from "./Shell";
-import { Tomb } from "./Tomb";
 
 // The 30 resolutions people make every year, plus a few they shouldn't need to.
 const TOP: Record<string, string[]> = {
@@ -12,6 +11,9 @@ const TOP: Record<string, string[]> = {
   Business: ["Post on X every day", "Ship a side project a month", "Inbox zero every Friday", "Cold email 5 people a day", "No meetings before 10am", "Launch before it's ready", "Hit $1k MRR"],
   Personal: ["Call my mom every week", "Phone out of the bedroom", "Journal every morning", "Learn Spanish. Actually.", "Date night every week", "Save $500 a month", "Floss. Every night."],
 };
+
+const PREVIEW_START = "2027-01-01";
+const PLACEHOLDER: Bet[] = [{ name: null, d: "2027-01-04" }, { name: null, d: "2027-01-08" }, { name: null, d: "2027-01-08" }, { name: null, d: "2027-01-08" }, { name: null, d: "2027-01-19" }];
 
 const AI_CATS = [["personal", "Personal"], ["social", "Social"], ["business", "Business"], ["health", "Health"], ["money", "Money"]] as const;
 
@@ -134,8 +136,10 @@ export default function Start() {
               <Face name={name.trim() || "You"} x={handle} size={40} />
               <div><b>{name.trim() || "You"}</b>{handle && <span className="q-dim"> @{handle}</span>}</div>
             </div>
-            <Tomb e={{ title: res.trim() || "Your resolution", dates: `${now ? "Today" : "Jan 1"} – ?`, footer: "Pick the date", top: `${(name.trim() || "YOUR").toUpperCase()}'S` }} seed={7} className="q-tomb-svg" />
-            <p className="q-preview-q">When will {name.trim() || "they"} quit?</p>
+            <p className="q-preview-res">{res.trim() || "Your resolution"}</p>
+            <p className="q-preview-q">When will {name.trim() || "you"} quit?</p>
+            <Calendar start={PREVIEW_START} ends="2027-02-15" today={PREVIEW_START} bets={PLACEHOLDER} />
+            <p className="q-fine">Your friends' picks land here, with their faces.</p>
           </div>
         </aside>
       </div>

@@ -17,6 +17,7 @@
     "@fontsource/alfa-slab-one": "^5.3.1",
     "@fontsource/atkinson-hyperlegible": "^5.3.1",
     "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/figtree": "^5.3.1",
     "@fontsource/young-serif": "^5.3.1",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",

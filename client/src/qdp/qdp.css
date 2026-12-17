@@ -2,7 +2,7 @@
 html.qdp-html, html.qdp-html body { background: #f3efe6; }
 .qdp {
   --paper: #f3efe6; --ink: #1d1b18; --dim: #6b665c; --rule: #d8d2c4; --teal: #13756d; --teal-dark: #0c5a53; --teal-wash: #dcebe7; --warn: #a33a1f;
-  --serif: "Young Serif", Georgia, serif; --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --serif: "Young Serif", Georgia, serif; --body: "Figtree", system-ui, sans-serif;
   background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.6 var(--body); min-height: 100vh;
 }
 .qdp a { color: inherit; text-underline-offset: 3px; }
@@ -128,7 +128,11 @@ button.q-cal-day:hover { border-color: var(--ink); }
 .q-preview { position: sticky; top: 20px; }
 .q-preview-card { border: 1px solid var(--ink); border-radius: 4px; background: #fbf8f1; padding: 16px; box-shadow: 4px 5px 0 var(--ink); }
 .q-preview-who { display: flex; align-items: center; gap: 10px; }
-.q-preview-q { font-family: var(--serif); font-size: 1.3rem; text-align: center; margin: 4px 0 0; }
+.q-preview-res { font-family: var(--serif); font-size: 1.7rem; line-height: 1.1; margin: 12px 0 4px; text-wrap: balance; }
+.q-preview-q { color: var(--teal); font-family: var(--serif); font-size: 1.15rem; margin: 0 0 10px; }
+.q-preview-card .q-cal-day, .q-preview-card .q-cal-pad { min-height: 34px; }
+.q-preview-card .q-cal-n { font-size: .66rem; }
+.q-preview-card .q-cal-chips i { width: 13px; height: 13px; font-size: .46rem; }
 .q-kicker { font-weight: 700; color: var(--teal); margin: 0 0 10px; }
 .q-why { margin: 18px 0 0; padding-left: 12px; border-left: 2px solid var(--teal); max-width: 40ch; }
 .q-foot-line { font-family: var(--serif); color: var(--ink); font-size: 1.15rem; }
@@ -197,7 +201,6 @@ button.q-cal-day:hover { border-color: var(--ink); }
 @media (max-width: 720px) {
   .q-start { grid-template-columns: 1fr; }
   .q-preview { position: static; order: -1; }
-  .q-preview-card .q-tomb-svg { max-width: 200px; }
   .q-two { grid-template-columns: 1fr; }
   .q-toplink { display: none; }
   .q-h1 { font-size: clamp(2.3rem, 10vw, 3rem); }

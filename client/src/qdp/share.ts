@@ -1,6 +1,6 @@
 import type { Pool } from "./api";
-import { fmt } from "./dates";
-import { drawTomb, INK, seedOf, TEAL } from "./Tomb";
+import { addDays, fmt } from "./dates";
+import { INK, TEAL } from "./Tomb";
 
 export const poolUrl = (p: { slug: string; handle?: string | null }) => `${location.origin}/${p.handle ? p.handle : `p/${p.slug}`}`;
 
@@ -33,27 +33,64 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
   return lines;
 }
 
-// 1080x1350 portrait card: hand-drawn stone on paper, drawn on canvas so it needs no server.
+// 1080x1350 portrait card: who, what, the odds, and the calendar of friends' picks.
+function drawCal(x: CanvasRenderingContext2D, p: Pool, X: number, Y: number, Wd: number, Hd: number, mine?: string | null) {
+  const G = 6, cw = (Wd - 6 * G) / 7;
+  const cells: (string | null)[] = [];
+  for (let i = 0; i < dowOf(p.start); i++) cells.push(null);
+  for (let d = p.start; d <= p.ends; d = addDays(d, 1)) cells.push(d);
+  while (cells.length % 7) cells.push(null);
+  const rows = cells.length / 7, ch = (Hd - 36 - (rows - 1) * G) / rows;
+  x.font = '700 22px "Figtree", sans-serif'; x.fillStyle = "#6b665c"; x.textAlign = "center";
+  ["S", "M", "T", "W", "T", "F", "S"].forEach((l, i) => x.fillText(l, X + i * (cw + G) + cw / 2, Y + 20));
+  const by = new Map<string, Pool["guesses"]>();
+  for (const g of p.guesses) if (g.d) by.set(g.d, [...(by.get(g.d) ?? []), g]);
+  const checked = new Set(p.days.map(d => d.d));
+  cells.forEach((d, i) => {
+    if (!d) return;
+    const cx = X + (i % 7) * (cw + G), cy = Y + 36 + Math.floor(i / 7) * (ch + G);
+    x.fillStyle = d === p.died_on ? "#d9d4c7" : checked.has(d) ? "#dcebe7" : "#fffdf8";
+    x.fillRect(cx, cy, cw, ch);
+    x.strokeStyle = d === mine ? TEAL : d === p.died_on ? INK : "#c9c2b2"; x.lineWidth = d === mine ? 4 : 1.5;
+    x.strokeRect(cx + 0.75, cy + 0.75, cw - 1.5, ch - 1.5);
+    x.fillStyle = INK; x.textAlign = "left"; x.font = '700 20px "Figtree", sans-serif';
+    const n = Number(d.slice(8));
+    x.fillText(n === 1 ? `1 ${d.slice(5, 7) === "02" ? "Feb" : d.slice(5, 7) === "01" ? "Jan" : "Dec"}` : String(n), cx + 7, cy + 24);
+    if (d === p.died_on) { x.textAlign = "right"; x.fillText("RIP", cx + cw - 7, cy + 24); }
+    const list = by.get(d) ?? [];
+    const r = Math.min(15, ch / 4.5);
+    list.slice(0, 2).forEach((g, j) => {
+      const ox = cx + 8 + r + j * (r * 2 + 4), oy = cy + ch - r - 7;
+      x.beginPath(); x.arc(ox, oy, r, 0, Math.PI * 2); x.fillStyle = g.name ? TEAL : "#9a958a"; x.fill();
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.font = `700 ${Math.round(r * 1.1)}px "Figtree", sans-serif`;
+      x.fillText(g.name ? g.name.charAt(0).toUpperCase() : "?", ox, oy + r * 0.4);
+    });
+    if (list.length > 2) { x.fillStyle = INK; x.textAlign = "left"; x.font = '700 18px "Figtree", sans-serif'; x.fillText(`+${list.length - 2}`, cx + 14 + r * 4 + 6, cy + ch - r - 1); }
+  });
+}
+const dowOf = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
+
 export async function cardBlob(p: Pool, bet?: string | null): Promise<Blob> {
-  await Promise.all([document.fonts.load('64px "Young Serif"'), document.fonts.load('700 22px Cinzel'), document.fonts.load('13px Cinzel')]).catch(() => undefined);
+  await Promise.all([document.fonts.load('60px "Young Serif"'), document.fonts.load('700 22px "Figtree"')]).catch(() => undefined);
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
   const x = c.getContext("2d")!;
   x.fillStyle = "#f3efe6"; x.fillRect(0, 0, 1080, 1350);
-  x.fillStyle = INK; x.textAlign = "center";
-  x.font = '60px "Young Serif"';
+  x.textAlign = "left"; x.fillStyle = "#6b665c"; x.font = '30px "Figtree", sans-serif';
+  x.fillText(`${p.name}'s resolution`, 70, 100);
+  x.fillStyle = INK; x.font = '76px "Young Serif"';
+  const res = wrap(x, p.resolution, 940).slice(0, 2);
+  res.forEach((l, i) => x.fillText(l, 70, 190 + i * 86));
+  let y = 190 + res.length * 86 + 10;
   const head = bet !== undefined ? (bet ? `I bet ${p.name} quits ${fmt(bet)}.` : `I bet ${p.name} makes it.`) : headline(p);
-  const lines = wrap(x, head, 920).slice(0, 3);
-  lines.forEach((l, i) => x.fillText(l, 540, 150 + i * 74));
-  const dead = p.status === "dead";
-  const e = dead
-    ? { title: p.resolution, dates: `${fmt(p.start)} – ${fmt(p.died_on)}`, footer: p.winners?.[0] ? `${p.winners[0].name ?? "Someone"} called it` : undefined, top: `${p.name.toUpperCase()}'S` }
-    : p.status === "survived"
-      ? { title: "Nobody", dates: `${fmt(p.start)} – ${fmt(p.ends)}` }
-      : { title: p.resolution, dates: `${fmt(p.start)} – ${bet ? `${fmt(bet)}?` : "?"}`, footer: bet !== undefined ? "Pick your date" : "Pick the date", top: `${p.name.toUpperCase()}'S` };
-  drawTomb(x, e, seedOf(p.slug), 165, 160 + lines.length * 74, 2.5);
-  x.fillStyle = TEAL; x.font = '40px "Young Serif"';
-  x.fillText(poolUrl(p).replace(/^https?:\/\//, ""), 540, 1290);
-  return new Promise(res => c.toBlob(b => res(b!), "image/png"));
+  x.fillStyle = TEAL; x.font = '44px "Young Serif"';
+  wrap(x, head, 940).slice(0, 2).forEach((l, i) => x.fillText(l, 70, y + i * 54));
+  y += 90;
+  drawCal(x, p, 70, y, 940, 1190 - y, bet ?? null);
+  x.fillStyle = INK; x.font = '36px "Young Serif"'; x.textAlign = "left";
+  x.fillText(p.status === "alive" ? "Pick the day. It's free." : "Start your own pool", 70, 1275);
+  x.fillStyle = "#6b665c"; x.font = '28px "Figtree", sans-serif'; x.textAlign = "right";
+  x.fillText(poolUrl(p).replace(/^https?:\/\//, ""), 1010, 1275);
+  return new Promise(res2 => c.toBlob(b => res2(b!), "image/png"));
 }
 
 export async function shareCard(p: Pool, bet?: string | null): Promise<"shared" | "copied" | "downloaded"> {

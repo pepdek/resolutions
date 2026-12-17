@@ -3,6 +3,8 @@ import { Link } from "wouter";
 import "@fontsource/young-serif/latin-400.css";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
+import "@fontsource/figtree/latin-400.css";
+import "@fontsource/figtree/latin-700.css";
 import "./qdp.css";
 
 export function Shell({ children, title, cta = true }: { children: ReactNode; title?: string; cta?: boolean }) {

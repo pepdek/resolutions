@@ -15,6 +15,8 @@ const GOLD = [242, 193, 78];
 const INK = 0, MUTED = 1, BLUE = 2;
 /** A fourth ramp runs from gold to ink, for type set on the founding member's gold. */
 const ON_GOLD = 3;
+/** A fifth ramp runs from teal to paper, for letters inside teal circles. */
+const ON_TEAL = 4;
 
 export const drawable = (...texts: string[]) => texts.every(t => [...t].every(ch => ch in glyphs("big")));
 
@@ -114,17 +116,98 @@ function chunk(type: string, data: Uint8Array) {
   return out;
 }
 
-export async function png(preview: Preview) {
+export async function png(preview: Preview) { return encode(paint(preview)); }
+
+// ---- Pool card: who, what, the odds, and a calendar with friends' picks on their dates ----
+export type PoolCard = {
+  name: string; resolution: string; odds: string; cta: string; status: string;
+  start: string; ends: string; diedOn: string | null;
+  bets: { initial: string; anon: boolean; d: string }[]; checked: string[];
+};
+
+function rect(px: Uint8Array, x0: number, y0: number, w: number, h: number, v: number) {
+  for (let y = Math.max(0, y0); y < Math.min(H, y0 + h); y++) px.fill(v, y * (W + 1) + 1 + Math.max(0, x0), y * (W + 1) + 1 + Math.min(W, x0 + w));
+}
+function box(px: Uint8Array, x: number, y: number, w: number, h: number, line: number) {
+  rect(px, x, y, w, 1, line); rect(px, x, y + h - 1, w, 1, line); rect(px, x, y, 1, h, line); rect(px, x + w - 1, y, 1, h, line);
+}
+function disc(px: Uint8Array, cx: number, cy: number, r: number, ramp: number) {
+  for (let y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy), a = Math.max(0, Math.min(15, Math.round((r + 0.5 - d) * 15)));
+    if (a) px[y * (W + 1) + 1 + x] = ramp * 16 + a;
+  }
+}
+const addDays = (d: string, n: number) => { const [y, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
+const dow = (d: string) => { const [y, m, dd] = d.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
+
+export function paintPool(c: PoolCard) {
+  const px = new Uint8Array((W + 1) * H);
+  // Left: words.
+  const LW = 500;
+  text(px, "Resolutions With Friends", "tiny", PAD, 62, MUTED);
+  text(px, `${c.name}'s resolution`, "body", PAD, 128, MUTED);
+  let face: Face = "big", lines = wrap(c.resolution, "big", LW), step = 70;
+  if (lines.length > 3) { face = "small"; lines = wrap(c.resolution, "small", LW); step = 50; }
+  if (lines.length > 4) { lines.length = 4; lines[3] = `${lines[3].replace(/\s*\S*$/, "")}…`; }
+  let y = 140;
+  for (const l of lines) text(px, l, face, PAD, (y += step), INK);
+  const odds = wrap(c.odds, "mid", LW).slice(0, 3);
+  y += 22;
+  for (const l of odds) text(px, l, "mid", PAD, (y += 44), INK);
+  text(px, c.cta, "mid", PAD, H - 58, BLUE);
+  const ctaW = Math.min(LW, width(c.cta, "mid"));
+  rect(px, PAD, H - 46, Math.round(ctaW), 4, BLUE * 16 + 15);
+
+  // Right: the calendar.
+  const CX = 610, CW = 530, G = 4, cw = Math.floor((CW - 6 * G) / 7);
+  const days: (string | null)[] = [];
+  for (let i = 0; i < dow(c.start); i++) days.push(null);
+  for (let d = c.start; d <= c.ends; d = addDays(d, 1)) days.push(d);
+  while (days.length % 7) days.push(null);
+  const rows = days.length / 7, top = 70, ch = Math.floor((H - top - 30 - (rows - 1) * G) / rows);
+  ["S", "M", "T", "W", "T", "F", "S"].forEach((l, i) => text(px, l, "micro", CX + i * (cw + G) + cw / 2 - 4, top - 10, MUTED));
+  const byDay = new Map<string, PoolCard["bets"]>();
+  for (const b of c.bets) byDay.set(b.d, [...(byDay.get(b.d) ?? []), b]);
+  const checked = new Set(c.checked);
+  days.forEach((d, i) => {
+    if (!d) return;
+    const x = CX + (i % 7) * (cw + G), yy = top + Math.floor(i / 7) * (ch + G);
+    if (d === c.diedOn) rect(px, x, yy, cw, ch, MUTED * 16 + 5);
+    else if (checked.has(d)) rect(px, x, yy, cw, ch, BLUE * 16 + 3);
+    else rect(px, x, yy, cw, ch, 0);
+    box(px, x, yy, cw, ch, (d === c.diedOn ? INK : MUTED) * 16 + (d === c.diedOn ? 15 : 5));
+    const label = d.slice(8) === "01" ? `${Number(d.slice(8))} ${d.slice(5, 7) === "01" ? "Jan" : d.slice(5, 7) === "02" ? "Feb" : "Dec"}` : String(Number(d.slice(8)));
+    text(px, label, "micro", x + 5, yy + 15, INK);
+    if (d === c.diedOn) text(px, "RIP", "micro", x + cw - 30, yy + 15, INK);
+    const list = byDay.get(d) ?? [];
+    const r = Math.min(11, Math.floor(ch / 4));
+    list.slice(0, 2).forEach((b, j) => {
+      const cx = x + 5 + r + j * (r * 2 + 3), cy = yy + ch - r - 4;
+      disc(px, cx, cy, r, b.anon ? MUTED : BLUE);
+      const ch0 = b.anon ? "?" : b.initial;
+      text(px, ch0, "micro", cx - width(ch0, "micro") / 2, cy + 5, ON_TEAL);
+    });
+    if (list.length > 2) text(px, `+${list.length - 2}`, "micro", x + 5 + 4 * r + 8, yy + ch - r + 1, INK);
+  });
+  return px;
+}
+
+export async function poolPng(c: PoolCard) { return encode(paintPool(c)); }
+
+async function encode(px: Uint8Array<ArrayBuffer>) {
   const header = new Uint8Array(13), view = new DataView(header.buffer);
   view.setUint32(0, W);
   view.setUint32(4, H);
   header.set([8, 3, 0, 0, 0], 8);
-  const palette = new Uint8Array(64 * 3);
+  const palette = new Uint8Array(80 * 3);
   for (let c = 0; c < 3; c++) for (let a = 0; a < 16; a++) {
     palette.set(BG.map((b, i) => Math.round(b + (INKS[c][i] - b) * (a / 15))), (c * 16 + a) * 3);
   }
   for (let a = 0; a < 16; a++) palette.set(GOLD.map((g, i) => Math.round(g + (INKS[INK][i] - g) * (a / 15))), (ON_GOLD * 16 + a) * 3);
-  const zipped = new Response(new Blob([paint(preview)]).stream().pipeThrough(new CompressionStream("deflate")));
+  // Teal to paper: a = 0 is solid teal, a = 15 is paper.
+  for (let a = 0; a < 16; a++) palette.set(INKS[BLUE].map((t, i) => Math.round(t + (BG[i] - t) * (a / 15))), (ON_TEAL * 16 + a) * 3);
+  const zipped = new Response(new Blob([px]).stream().pipeThrough(new CompressionStream("deflate")));
   return new Blob([
     new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
     chunk("IHDR", header), chunk("PLTE", palette),

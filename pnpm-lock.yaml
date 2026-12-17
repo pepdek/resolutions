@@ -25,6 +25,9 @@ importers:
       '@fontsource/cinzel':
         specifier: ^5.3.1
         version: 5.3.1
+      '@fontsource/figtree':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource/young-serif':
         specifier: ^5.3.1
         version: 5.3.1
@@ -896,6 +899,9 @@ packages:
 
   '@fontsource/cinzel@5.3.1':
     resolution: {integrity: sha512-ufbWVewK5gDCQ2PFu4JX2jQ6IQxXyyLfcLBTHew8DXnF20/sXwewVK/mE1awA4/c03zKSJk5L/YxwEwcBRXmzg==}
+
+  '@fontsource/figtree@5.3.1':
+    resolution: {integrity: sha512-gFL+iWf8pq4tHWaeRzPyQlZZF/0hqDOUhkg1y+6pRmVFmOUGn7GqasNFTmlWoiolxzAvEVjUdHD39Qio8zcK8Q==}
 
   '@fontsource/young-serif@5.3.1':
     resolution: {integrity: sha512-Iw7FslB3GCn4MhW0+TeJR+MlI00xdo7lBE4lv9zhya+n7FHlSXNGyQ1R/fSflA2SgJt1q7tJbxqlL3R/lkrxwA==}
@@ -4336,6 +4342,8 @@ snapshots:
   '@fontsource/atkinson-hyperlegible@5.3.1': {}
 
   '@fontsource/cinzel@5.3.1': {}
+
+  '@fontsource/figtree@5.3.1': {}
 
   '@fontsource/young-serif@5.3.1': {}
 
