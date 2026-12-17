@@ -2,6 +2,8 @@ declare namespace Cloudflare {
   interface Env {
     ASSETS: Fetcher;
     DB: D1Database;
+    /** Cloudflare Workers AI, for "write one for me" on the start page. */
+    AI?: { run(model: string, input: unknown): Promise<unknown> };
     /** Both secrets unset means paid items are off. */
     STRIPE_SECRET_KEY?: string;
     STRIPE_WEBHOOK_SECRET?: string;

@@ -1,0 +1,64 @@
+// "Write one for me": three resolution ideas from Cloudflare Workers AI, with a hand-written
+// fallback if the model is busy. Only fixed category and tone values reach the prompt.
+type AI = { run(model: string, input: unknown): Promise<unknown> };
+
+const CATS = {
+  personal: "personal life and habits (sleep, phone use, reading, journaling, family)",
+  social: "friends, dating, family and how they treat people (calls, texts, plans, online behavior)",
+  business: "work, career, side projects and founders (shipping, sales, posting online, meetings, revenue)",
+  health: "movement and everyday health habits (steps, workouts, cooking, water, sleep) with no weight-loss or dieting targets",
+  money: "spending, saving and money habits (takeout, impulse buys, subscriptions, saving a set amount)",
+} as const;
+type Cat = keyof typeof CATS;
+type Tone = "basic" | "unhinged";
+
+const FALLBACK: Record<Cat, Record<Tone, string[]>> = {
+  personal: {
+    basic: ["Read 10 pages every night", "Phone out of the bedroom", "Journal for 5 minutes every morning", "Make my bed every day", "One screen-free evening a week"],
+    unhinged: ["Stop googling my own symptoms", "Reply to texts within a day like a functioning adult", "Stop rewatching The Office", "Unsubscribe from every newsletter I ignore", "Go one month without saying 'I'm so tired'"],
+  },
+  social: {
+    basic: ["Call my mom every week", "Plan one thing with friends every month", "Send one thank-you text a week", "Date night every week", "Remember everyone's birthday"],
+    unhinged: ["Don't text my ex", "Stop arguing with strangers online", "Stop leaving people on read for a week", "No more 'we should hang out' without a date", "Stop checking who viewed my story"],
+  },
+  business: {
+    basic: ["Post on X every weekday", "Ship one side project a month", "Inbox zero every Friday", "Cold email 5 people a day", "No meetings before 10am"],
+    unhinged: ["Never say 'circle back' again", "Launch before it's ready", "Stop buying domains I'll never use", "Hit $1k MRR or delete the repo", "Stop rewriting the landing page"],
+  },
+  health: {
+    basic: ["10,000 steps a day", "Gym 4x a week", "Cook dinner at home 5 nights a week", "Sleep 8 hours", "Drink water before coffee"],
+    unhinged: ["Take the stairs every single time", "Stop calling a burrito a 'cheat meal'", "Stretch before standing up like an old man", "Walk every phone call", "Actually use the gym I pay for"],
+  },
+  money: {
+    basic: ["Save $500 a month", "No DoorDash", "Cancel one subscription a month", "Pack lunch 4 days a week", "Check my bank account every Sunday"],
+    unhinged: ["Stop buying what TikTok tells me to", "No Amazon after 10pm", "Stop paying for 4 streaming apps", "No more 'it was on sale' purchases", "Delete saved cards from every app"],
+  },
+};
+
+const pick = (a: string[], n: number) => [...a].sort(() => Math.random() - 0.5).slice(0, n);
+
+export async function suggest(url: URL, ai?: AI): Promise<Response> {
+  const cat = url.searchParams.get("cat") as Cat;
+  const tone: Tone = url.searchParams.get("tone") === "unhinged" ? "unhinged" : "basic";
+  if (!(cat in CATS)) return Response.json({ error: "bad_category" }, { status: 400 });
+  const headers = { "Cache-Control": "no-store" };
+  if (ai) {
+    try {
+      const style = tone === "unhinged"
+        ? "Unhinged: specific, funny, a little self-roasting, the kind of thing people screenshot. Still something a real person could actually do."
+        : "Basic: normal, clear, doable resolutions most people would make.";
+      const out = await ai.run("@cf/meta/llama-3.1-8b-instruct", {
+        messages: [
+          { role: "system", content: "You write New Year's resolutions for a social app. Reply with only a JSON array of 3 strings. Each is under 55 characters, starts with a verb or 'No'/'Stop'/'Never', has no emoji, no hashtags and no quotes around it. Never mention weight loss, dieting, calories, body size, alcohol or drugs, self-harm, sex, crime, or insulting other people." },
+          { role: "user", content: `Topic: ${CATS[cat]}. Style: ${style} Make each one different. Seed ${Math.floor(Math.random() * 1e6)}.` },
+        ],
+        max_tokens: 160, temperature: 0.9,
+      }) as { response?: string };
+      const m = (out.response ?? "").match(/\[[\s\S]*\]/);
+      const list = m ? (JSON.parse(m[0]) as unknown[]).filter((s): s is string => typeof s === "string")
+        .map(s => s.trim().replace(/^["']|["'.]$/g, "")).filter(s => s.length >= 4 && s.length <= 70 && !/[#@<>]|https?:/i.test(s)) : [];
+      if (list.length >= 2) return Response.json({ ideas: list.slice(0, 3), source: "ai" }, { headers });
+    } catch { /* fall through to the hand-written list */ }
+  }
+  return Response.json({ ideas: pick(FALLBACK[cat][tone], 3), source: "list" }, { headers });
+}

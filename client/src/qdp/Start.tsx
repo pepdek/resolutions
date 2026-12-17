@@ -13,6 +13,49 @@ const TOP: Record<string, string[]> = {
   Personal: ["Call my mom every week", "Phone out of the bedroom", "Journal every morning", "Learn Spanish. Actually.", "Date night every week", "Save $500 a month", "Floss. Every night."],
 };
 
+const AI_CATS = [["personal", "Personal"], ["social", "Social"], ["business", "Business"], ["health", "Health"], ["money", "Money"]] as const;
+
+function WriteForMe({ onPick, current }: { onPick: (s: string) => void; current: string }) {
+  const [tone, setTone] = useState<"basic" | "unhinged">("unhinged");
+  const [cat, setCat] = useState<string | null>(null);
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  async function go(c: string, t = tone) {
+    setCat(c); setBusy(true);
+    try {
+      const r = await fetch(`/api/suggest?cat=${c}&tone=${t}`).then(x => x.json()) as { ideas?: string[] };
+      setIdeas(r.ideas ?? []);
+    } catch { setIdeas([]); }
+    setBusy(false);
+  }
+  return (
+    <div className="q-ai">
+      <div className="q-ai-head">
+        <b>Stuck? Have AI write one.</b>
+        <div className="q-seg small" role="radiogroup" aria-label="Tone">
+          {(["basic", "unhinged"] as const).map(t => (
+            <button key={t} type="button" role="radio" aria-checked={tone === t} className={tone === t ? "on" : ""}
+              onClick={() => { setTone(t); if (cat) void go(cat, t); }}>{t === "basic" ? "Basic" : "Unhinged"}</button>
+          ))}
+        </div>
+      </div>
+      <div className="q-chips">
+        {AI_CATS.map(([k, l]) => <button key={k} type="button" className={`q-chip ${cat === k ? "on" : ""}`} aria-pressed={cat === k} onClick={() => go(k)}>{l}</button>)}
+      </div>
+      {(busy || ideas.length > 0) && (
+        <div className="q-ai-out" aria-live="polite">
+          {busy ? <p className="q-dim">Writing…</p> : (
+            <>
+              {ideas.map(i => <button key={i} type="button" className={`q-idea ${current === i ? "on" : ""}`} onClick={() => onPick(i)}>{i}</button>)}
+              <button type="button" className="q-again" onClick={() => cat && go(cat)}>Give me 3 more</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Start() {
   const [, go] = useLocation();
   const [name, setName] = useState(store.get("qdp:name") ?? "");
@@ -54,6 +97,7 @@ export default function Start() {
             <div className="q-chips">
               {TOP[tab].map(i => <button type="button" key={i} className={`q-chip ${res === i ? "on" : ""}`} aria-pressed={res === i} onClick={() => setRes(i)}>{i}</button>)}
             </div>
+            <WriteForMe onPick={setRes} current={res} />
           </div>
 
           <label>Your resolution

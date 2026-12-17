@@ -5,6 +5,7 @@ import { stripeWebhook } from "./payments";
 import { appRouter } from "./routers";
 import { previewImage, renderSharePage } from "./shareMeta";
 import { poolImage, poolKey, renderPoolPage } from "./poolMeta";
+import { suggest } from "./suggest";
 
 const APEX = "resolutionswithfriends.com";
 const REDIRECT_HOSTS = new Set([`www.${APEX}`, `pool.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
@@ -16,6 +17,7 @@ export default {
       return Response.redirect(`https://${APEX}${url.pathname}${url.search}`, 308);
     }
     if (url.pathname === "/api/health") return Response.json({ status: "ok" });
+    if (url.pathname === "/api/suggest" && request.method === "GET") return suggest(url, env.AI);
     if (url.pathname.startsWith("/api/trpc/")) {
       return fetchRequestHandler({ endpoint: "/api/trpc", req: request, router: appRouter, createContext: () => ({ origin: url.origin, ip: request.headers.get("CF-Connecting-IP") ?? "local" }) });
     }

@@ -133,6 +133,14 @@ button.q-cal-day:hover { border-color: var(--ink); }
 .q-why { margin: 18px 0 0; padding-left: 12px; border-left: 2px solid var(--teal); max-width: 40ch; }
 .q-foot-line { font-family: var(--serif); color: var(--ink); font-size: 1.15rem; }
 
+.q-ai { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.q-ai-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.q-seg.small button { padding: 4px 10px; font-size: .85rem; }
+.q-ai-out { display: grid; gap: 6px; margin-top: 10px; }
+.q-idea { text-align: left; background: #fffdf8; border: 1px solid var(--ink); border-radius: 3px; padding: 9px 12px; font: 400 1rem var(--serif); cursor: pointer; color: var(--ink); }
+.q-idea:hover, .q-idea.on { background: var(--ink); color: var(--paper); }
+.q-again { justify-self: start; background: none; border: 0; padding: 4px 0; color: var(--teal); font: 700 .9rem var(--body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
 /* Forms */
 .q-form { display: grid; gap: 16px; max-width: 520px; }
 .q-form label { display: grid; gap: 6px; font-weight: 700; }
