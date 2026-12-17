@@ -311,3 +311,35 @@ button.q-cal-day:hover { border-color: var(--ink); }
   .q-bar { grid-template-columns: 112px 1fr 24px; }
 }
 @media (prefers-reduced-motion: reduce) { .q-btn { transition: none; } .q-live-dot { animation: none; } .q-hero-cal { transform: none; } }
+
+/* /open dashboard */
+.q-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--ink); border-radius: 4px; background: #fffdf8; margin: 8px 0 8px; }
+.q-tile { padding: 18px 20px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px; }
+.q-tile:nth-child(3n) { border-right: 0; }
+.q-tile:nth-last-child(-n+3) { border-bottom: 0; }
+.q-tile b { font-family: var(--serif); font-weight: 400; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.q-tile span { font-weight: 700; }
+.q-tile small { color: var(--dim); font-size: .85rem; }
+@media (max-width: 620px) {
+  .q-tiles { grid-template-columns: repeat(2, 1fr); }
+  .q-tile:nth-child(3n) { border-right: 1px solid var(--rule); }
+  .q-tile:nth-child(2n) { border-right: 0; }
+  .q-tile:nth-last-child(-n+3) { border-bottom: 1px solid var(--rule); }
+  .q-tile:nth-last-child(-n+2) { border-bottom: 0; }
+}
+.q-open-sec { margin-top: 48px; }
+.q-open-tabs { flex-wrap: wrap; margin: 0 0 14px; row-gap: 6px; }
+.q-bars { position: relative; border: 1px solid var(--ink); border-radius: 4px; background: #fffdf8; padding: 14px 10px 6px; }
+.q-bars svg { width: 100%; height: auto; display: block; }
+.q-bars svg g:focus { outline: none; }
+.q-bars-ax { font: 500 12px var(--body); fill: var(--dim); }
+.q-bars-tip { position: absolute; top: 8px; transform: translateX(-50%); background: var(--ink); color: var(--paper); font-size: .85rem; padding: 4px 10px; border-radius: 3px; white-space: nowrap; pointer-events: none; }
+.q-open-table { margin-top: 12px; }
+.q-open-table summary { cursor: pointer; font-weight: 700; color: var(--teal); margin-bottom: 10px; }
+.q-log { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--ink); }
+.q-log li { display: grid; grid-template-columns: 72px 1fr; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.q-log time { font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.q-open-end { margin-top: 32px; font-size: 1.1rem; }
+.q-open-end a { color: var(--teal); font-weight: 700; }
+.q-open-note { color: var(--dim); font-size: .92rem; margin: 10px 0 0; max-width: 60ch; }
+@media (max-width: 620px) { .q-open-tabs button { padding: 6px 10px; font-size: .85rem; } .q-log li { grid-template-columns: 58px 1fr; } }

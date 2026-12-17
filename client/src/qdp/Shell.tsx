@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { track } from "./api";
 import { nw } from "./text";
 import "@fontsource/young-serif/latin-400.css";
 import "@fontsource/cinzel/latin-400.css";
@@ -9,6 +10,8 @@ import "@fontsource/figtree/latin-700.css";
 import "./qdp.css";
 
 export function Shell({ children, title, cta = true }: { children: ReactNode; title?: string; cta?: boolean }) {
+  const [path] = useLocation();
+  useEffect(() => { track(path); }, [path]);
   useEffect(() => {
     document.documentElement.classList.add("qdp-html");
     if (title) document.title = title;
@@ -24,7 +27,7 @@ export function Shell({ children, title, cta = true }: { children: ReactNode; ti
       <div className="q-foot">
         <p className="q-foot-line">{nw("Your friends think you'll quit. Make it awkward for them.")}</p>
         <p>Made in Tacoma by Pep. Bets are for bragging rights. No money changes hands between friends.</p>
-        <p><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></p>
+        <p><Link href="/open">Open numbers</Link> · <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></p>
       </div>
     </div>
   );

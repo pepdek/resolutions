@@ -3,6 +3,7 @@ import Agent from "./pages/Agent";
 import Landing from "./qdp/Landing";
 import Start from "./qdp/Start";
 import PoolPage from "./qdp/Pool";
+import Open from "./qdp/Open";
 import Join from "./pages/Join";
 import Make from "./pages/Make";
 import Pact from "./pages/Pact";
@@ -22,6 +23,7 @@ export default function App() {
   return <Switch>
     <Route path="/" component={Landing} />
     <Route path="/start" component={Start} />
+    <Route path="/open" component={Open} />
     <Route path="/p/:slug" component={PoolPage} />
     <Route path="/make" component={Make} />
     <Route path="/week" component={Week} />

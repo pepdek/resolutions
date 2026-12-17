@@ -20,6 +20,15 @@ export type Pool = {
   winners: { name: string | null; d?: string; off?: number }[] | null; last_at: string | null;
 };
 
+export type OpenStats = {
+  today: string; launched: string; pools: number; pools_today: number; alive: number; quit: number; survived: number;
+  picks: number; picks_today: number; pools_with_picks: number; anon_picks: number; emails: number; x_hosts: number;
+  public_pools: number; checkins: number; checked_today: number; median_kept: number | null; top_quit_day: string | null;
+  never_picks: number; revenue: number; paying_pools: number; by_sku: Record<string, { n: number; usd: number }>;
+  visitors: number; visitors_today: number; start_visitors: number;
+  series: { d: string; visitors: number; pools: number; picks: number; checkins: number; revenue: number }[];
+};
+
 export type Grave = { slug: string; name: string; resolution: string; start: string; died_on: string; days_alive: number; bets: number; closest: number | null };
 export type Wall = { dead: Grave[]; stats: { alive: number; dead: number; survived: number; bets: number; died_today: number; today: string } };
 
@@ -63,6 +72,7 @@ export const api = {
   get: (slug: string, token?: string | null) => rpc<Pool | null>("get_pool", { p_slug: slug, p_token: token ?? null }),
   bet: (slug: string, name: string, quitOn: string | null, anon: boolean, email: string, x: string) =>
     rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn, p_anon: anon, p_email: email || null, p_x: anon ? null : cleanX(x) }),
+  open: () => rpc<OpenStats>("open_stats", {}),
   handleAvailable: (h: string) => rpc<boolean>("handle_available", { p_handle: h }),
   checkIn: (slug: string, token: string) => rpc<Pool>("check_in", { p_slug: slug, p_token: token }),
   quit: (slug: string, token: string) => rpc<Pool>("quit_pool", { p_slug: slug, p_token: token }),
@@ -90,3 +100,14 @@ export function device(): string {
 }
 export const tokenKey = (slug: string) => `qdp:tok:${slug}`;
 export const betKey = (slug: string) => `qdp:bet:${slug}`;
+
+/** Counts one visit per browser, per page type, per day. Random ID only; fire-and-forget. */
+export function track(path: string) {
+  const page = path === "/" ? "home" : path === "/start" ? "start" : path === "/open" ? "open"
+    : /^\/p\/[a-z0-9]+$/i.test(path) || (/^\/[a-z0-9_]+$/i.test(path) && !/^\/(terms|privacy|wall|store|week|code|ideas|changelog|agent|admin|make)$/i.test(path)) ? "pool" : "other";
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+  const k = `qdp:hit:${page}:${today}`;
+  if (store.get(k)) return;
+  store.set(k, "1");
+  rpc("hit", { p_device: device().replace(/-/g, "").toLowerCase(), p_page: page }).catch(() => {});
+}

@@ -65,7 +65,7 @@ export async function renderPoolPage(key: string, template: Response): Promise<R
 // Single-segment paths the app itself uses; anything else may be a custom pool link.
 const RESERVED = new Set(["start", "p", "r", "join", "make", "terms", "privacy", "api", "about", "wall", "admin", "guide", "guides", "settings",
   "login", "help", "blog", "week", "code", "how-it-works", "ideas", "quitters-day", "changelog", "store", "agent", "assets", "favicon", "robots",
-  "sitemap", "index", "404", "og", "cal"]);
+  "sitemap", "index", "404", "og", "cal", "open"]);
 export function poolKey(pathname: string): string | null {
   const m = pathname.match(/^\/p\/([a-z0-9]{4,12})\/?$/i) ?? pathname.match(/^\/([a-z0-9][a-z0-9-]{1,18}[a-z0-9])\/?$/i);
   if (!m) return null;
