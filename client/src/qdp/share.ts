@@ -88,6 +88,42 @@ export async function cardBlob(p: Pool, bet?: string | null): Promise<Blob> {
   return new Promise(res2 => c.toBlob(b => res2(b!), "image/png"));
 }
 
+// 1080x1920 story image for Instagram and TikTok. The bottom 260px stay clear for their buttons.
+export async function storyBlob(p: Pool, bet?: string | null): Promise<Blob> {
+  await Promise.all([document.fonts.load('80px "Young Serif"'), document.fonts.load('700 22px "Figtree"')]).catch(() => undefined);
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1920;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "#f3efe6"; x.fillRect(0, 0, 1080, 1920);
+  x.textAlign = "left"; x.fillStyle = "#6b665c"; x.font = '34px "Figtree", sans-serif';
+  x.fillText(`${p.name}'s resolution`, 80, 200);
+  x.fillStyle = INK; x.font = '92px "Young Serif"';
+  const res = wrap(x, p.resolution, 920).slice(0, 3);
+  res.forEach((l, i) => x.fillText(l, 80, 310 + i * 104));
+  let y = 310 + res.length * 104 + 10;
+  const head = bet !== undefined ? (bet ? `I bet ${p.name} quits ${fmt(bet)}.` : `I bet ${p.name} makes it.`)
+    : p.status === "alive" ? `When will I quit? Pick the day.` : headline(p);
+  x.fillStyle = TEAL; x.font = '54px "Young Serif"';
+  const hl = wrap(x, head, 920).slice(0, 2);
+  hl.forEach((l, i) => x.fillText(l, 80, y + i * 64));
+  y += hl.length * 64 + 50;
+  drawCal(x, p, 80, y, 920, Math.min(900, 1420 - y), bet ?? null);
+  // Sticker-style call to action, where people expect to tap a link sticker.
+  const sy = 1500;
+  x.save(); x.translate(540, sy + 70); x.rotate(-0.03);
+  x.fillStyle = "#fffdf8"; x.strokeStyle = INK; x.lineWidth = 4;
+  x.beginPath(); x.roundRect(-380, -70, 760, 140, 20); x.fill(); x.stroke();
+  x.fillStyle = INK; x.textAlign = "center"; x.font = '52px "Young Serif"';
+  x.fillText(p.status === "alive" ? "Pick my quit day" : "Start your own pool", 0, 0);
+  x.fillStyle = "#6b665c"; x.font = '30px "Figtree", sans-serif';
+  x.fillText(poolUrl(p).replace(/^https?:\/\//, ""), 0, 46);
+  x.restore();
+  return new Promise(res2 => c.toBlob(b => res2(b!), "image/png"));
+}
+
+export function betText(p: Pool, bet: string | null): string {
+  return bet ? `I bet ${p.name} quits "${p.resolution}" on ${fmt(bet)}. Think you know better?` : `I bet ${p.name} actually sticks with "${p.resolution}". Prove me wrong.`;
+}
+
 export async function shareCard(p: Pool, bet?: string | null): Promise<"shared" | "copied" | "downloaded"> {
   const url = poolUrl(p);
   const text = bet !== undefined ? `${bet ? `I bet ${p.name} quits their resolution on ${fmt(bet)}` : `I bet ${p.name} sticks with their resolution`}: ${p.resolution}. Pick your date:` : shareText(p);

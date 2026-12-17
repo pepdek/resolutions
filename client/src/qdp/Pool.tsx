@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
-import { api, betKey, BUY, cleanX, FINISH, store, tokenKey, type Pool as P } from "./api";
+import { api, betKey, BUY, cleanX, FINISH, QUITTERS_DAY, store, tokenKey, type Pool as P } from "./api";
 import { Calendar, DayList, Face } from "./Calendar";
-import { addDays, diff, fmt } from "./dates";
-import { copy, downloadIcs, headline, poolUrl, shareCard, shareLink } from "./share";
+import { addDays, diff, fmt, maxDate } from "./dates";
+import { copy, downloadIcs, headline, poolUrl } from "./share";
 import { Button, Shell } from "./Shell";
+import { ShareSheet } from "./ShareSheet";
 import { nw } from "./text";
 
 export default function Pool() {
@@ -87,6 +88,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
   const [note, show] = useNote();
   const [busy, setBusy] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [sel, setSel] = useState<string | null>(busiest(p));
   const [handle, setHandle] = useState("");
   const [handleOk, setHandleOk] = useState<boolean | null>(null);
@@ -139,7 +141,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
         <div className="q-new">
           <p><b>It's official.</b> {nw("Send the link to the friends (and followers) most likely to bet against you.")}</p>
           <div className="q-row">
-            <Button onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Share link</Button>
+            <Button onClick={() => setSheet(true)}>Share</Button>
             <a className="q-btn q-plain" href={`sms:?&body=${encodeURIComponent(`My private Resolutions With Friends link (check in here): ${privateLink}`)}`}>Text myself my private link</a>
           </div>
         </div>
@@ -167,10 +169,10 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
       {p.nudges > 0 && <p className="q-dim">{p.nudges} {p.nudges === 1 ? "nudge" : "nudges"} from friends.</p>}
 
       <div className="q-row">
-        <Button kind="plain" onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Share link</Button>
-        <Button kind="plain" onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
+        <Button onClick={() => setSheet(true)}>Share your pool</Button>
       </div>
 
+      {sheet && <ShareSheet p={p} onClose={() => setSheet(false)} />}
       <details className="q-more" open={paying || undefined}>
         <summary>Upgrades and settings</summary>
         {p.anons > 0 && !p.revealed && (
@@ -231,7 +233,19 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
   const [x, setX] = useState(store.get("qdp:x") ?? "");
   const [sel, setSel] = useState<string | null>(saved?.d ?? busiest(p));
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const started = p.today >= p.start;
+  const first = maxDate(p.today, p.start);
+  const quick = ([
+    ["Quitter's Day", QUITTERS_DAY],
+    [fmt(addDays(first, 2)), addDays(first, 2)],
+    [fmt(addDays(first, 4)), addDays(first, 4)],
+    ["Jan 20", "2027-01-20"],
+    ["Jan 31", "2027-01-31"],
+  ] as [string, string | null][])
+    .filter(([, d], i, all) => d !== null && d > p.today && d <= p.ends && all.findIndex(([, x]) => x === d) === i)
+    .sort((a, b) => (a[1]! < b[1]! ? -1 : 1)).slice(0, 3).concat([["Never", null]]);
+  const top = busiest(p);
 
   function choose(d: string) { setSel(d); if (editing && d > p.today) setPick(d); }
 
@@ -245,7 +259,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
       store.set("qdp:x", cleanX(x) ?? "");
       const m = { name: name.trim(), d: pick };
       store.set(betKey(p.slug), JSON.stringify(m)); store.set("qdp:name", name.trim());
-      setMine(m); setEditing(false);
+      setMine(m); setEditing(false); setSheet(true);
     } catch (e) { show((e as Error).message); }
     setBusy(false);
   }
@@ -253,14 +267,29 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
 
   return (
     <div className="q-pool">
-      <Who p={p} />
-      <h1 className="q-h1 res">{p.resolution}</h1>
+      {editing && !mine ? (
+        <div className="q-request">
+          <Face name={p.name} x={p.x} size={64} />
+          <p className="q-request-from">{nw(`${p.name} invited you to call it`)}</p>
+          <h1 className="q-h1 res">{nw(p.resolution)}</h1>
+          <p className="q-dim">{nw(p.bets ? `${p.bets} ${p.bets === 1 ? "friend has" : "friends have"} picked.${top ? ` Most think ${fmt(top)}.` : ""}` : "Nobody has picked yet. Go first.")}</p>
+          <p className="q-request-ask">When does {p.name} quit?</p>
+          <div className="q-amounts">
+            {quick.map(([l, d]) => <button key={l} type="button" className={`q-amount ${pick === d ? "on" : ""}`} aria-pressed={pick === d} onClick={() => { setPick(d); if (d) setSel(d); }}>{l}</button>)}
+          </div>
+          <p className="q-fine">{nw("Or tap any day on the calendar below. Free, no account.")}</p>
+        </div>
+      ) : (
+        <>
+          <Who p={p} />
+          <h1 className="q-h1 res">{p.resolution}</h1>
+        </>
+      )}
       <p className="q-dim">{started ? `Day ${diff(p.today, p.start) + 1}. ${p.checked_today ? "Checked in today." : "Hasn't checked in today."}` : `Starts ${fmt(p.start)}.`}</p>
 
       {editing ? (
         <form className="q-form q-bet" onSubmit={bet}>
-          <h2 className="q-h2">When will {p.name} quit?</h2>
-          <p className="q-dim">Tap a day on the calendar. Free, always.</p>
+          <h2 className="q-h3">{mine ? "Change your pick" : "Or pick the exact day"}</h2>
           <Calendar start={p.start} ends={p.ends} today={p.today} bets={p.guesses} days={p.days} selected={pick ?? sel} onSelect={choose} />
           <DayList d={sel} bets={p.guesses} believers={p.guesses.filter(g => !g.d)} />
           <button type="button" className={`q-chip ${pick === null ? "on" : ""}`} aria-pressed={pick === null} onClick={() => setPick(null)}>They make it to {fmt(FINISH)}</button>
@@ -285,7 +314,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
             <p className="q-big">Your bet: {mine?.d ? fmt(mine.d) : `${p.name} makes it to ${fmt(FINISH)}`}.</p>
             <p className="q-dim">{nw("Now get the rest of the group chat on the record.")}</p>
             <div className="q-row">
-              <Button onClick={() => shareCard(p, mine?.d ?? null).then(r => r === "downloaded" && show("Image saved, caption copied."))}>Share my bet</Button>
+              <Button onClick={() => setSheet(true)}>Share my pick</Button>
               <Button kind="plain" onClick={nudge}>Nudge {p.name}</Button>
               <Button kind="plain" onClick={() => setEditing(true)}>Change my bet</Button>
             </div>
@@ -293,6 +322,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
           <Board p={p} selected={sel} onSelect={setSel} mine={mine?.d} />
         </>
       )}
+      {sheet && <ShareSheet p={p} bet={mine?.d ?? null} onClose={() => setSheet(false)} />}
       {note && <p className="q-note" role="status">{note}</p>}
 
       <div className="q-yours">
@@ -304,7 +334,8 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
 }
 
 function Dead({ p }: { p: P }) {
-  const [note, show] = useNote();
+  const [note] = useNote();
+  const [sheet, setSheet] = useState(false);
   const [sel, setSel] = useState<string | null>(p.died_on);
   const w = p.winners?.[0];
   const wn = (x: { name: string | null }) => x.name ?? "Someone anonymous";
@@ -317,18 +348,20 @@ function Dead({ p }: { p: P }) {
         <p className="q-big">{nw(`${p.name} lasted ${p.days_alive} ${p.days_alive === 1 ? "day" : "days"}. ${w ? `${wn(w)} saw it coming.` : "Nobody saw it coming. Not even close."}`)}</p>
         {w && <p className="q-dim">{p.winners!.map(wn).join(" and ")} {w.off === 0 ? "picked the exact day. Cold." : `${p.winners!.length > 1 ? "were" : "was"} closest, ${w.off} ${w.off === 1 ? "day" : "days"} off.`}</p>}
         <div className="q-row center">
-          <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
+          <Button onClick={() => setSheet(true)}>Share</Button>
           <Link href="/start" className="q-btn q-plain">{p.is_owner ? "Run it back" : "Start your pool"}</Link>
         </div>
         {note && <p className="q-note" role="status">{note}</p>}
       </div>
       <Board p={p} selected={sel} onSelect={setSel} />
+      {sheet && <ShareSheet p={p} onClose={() => setSheet(false)} />}
     </div>
   );
 }
 
 function Survived({ p }: { p: P }) {
-  const [note, show] = useNote();
+  const [note] = useNote();
+  const [sheet, setSheet] = useState(false);
   const [sel, setSel] = useState<string | null>(busiest(p));
   const wrong = p.bets - p.believers;
   return (
@@ -340,12 +373,13 @@ function Survived({ p }: { p: P }) {
         <p className="q-big">{nw(`${wrong} ${wrong === 1 ? "friend" : "friends"} bet against ${p.name}. All of them were wrong.`)}</p>
         {!!p.winners?.length && <p className="q-dim">Believed the whole time: {p.winners.map(x => x.name ?? "someone anonymous").join(", ")}.</p>}
         <div className="q-row center">
-          <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
+          <Button onClick={() => setSheet(true)}>Share</Button>
           <Link href="/start" className="q-btn q-plain">Start your pool</Link>
         </div>
         {note && <p className="q-note" role="status">{note}</p>}
       </div>
       <Board p={p} selected={sel} onSelect={setSel} />
+      {sheet && <ShareSheet p={p} onClose={() => setSheet(false)} />}
     </div>
   );
 }
