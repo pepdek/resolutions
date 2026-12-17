@@ -1,5 +1,7 @@
 // "Write one for me": three resolution ideas from Cloudflare Workers AI, with a hand-written
 // fallback if the model is busy. Only fixed category and tone values reach the prompt.
+// Tried in order; Cloudflare retires models, so there is more than one.
+const MODELS = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fp8", "@cf/meta/llama-3.2-3b-instruct"];
 type AI = { run(model: string, input: unknown): Promise<unknown> };
 
 const CATS = {
@@ -47,13 +49,18 @@ export async function suggest(url: URL, ai?: AI): Promise<Response> {
       const style = tone === "unhinged"
         ? "Unhinged: specific, funny, a little self-roasting, the kind of thing people screenshot. Still something a real person could actually do."
         : "Basic: normal, clear, doable resolutions most people would make.";
-      const out = await ai.run("@cf/meta/llama-3.1-8b-instruct", {
+      const input = {
         messages: [
           { role: "system", content: "You write New Year's resolutions for a social app. Reply with only a JSON array of 3 strings. Each is under 55 characters, starts with a verb or 'No'/'Stop'/'Never', has no emoji, no hashtags and no quotes around it. Never mention weight loss, dieting, calories, body size, alcohol or drugs, self-harm, sex, crime, or insulting other people." },
           { role: "user", content: `Topic: ${CATS[cat]}. Style: ${style} Make each one different. Seed ${Math.floor(Math.random() * 1e6)}.` },
         ],
         max_tokens: 160, temperature: 0.9,
-      }) as { response?: string };
+      };
+      let out: { response?: string } = {}, lastErr: unknown = null;
+      for (const model of MODELS) {
+        try { out = await ai.run(model, input) as { response?: string }; lastErr = null; break; } catch (e) { lastErr = e; }
+      }
+      if (lastErr) throw lastErr;
       const m = (out.response ?? "").match(/\[[\s\S]*\]/);
       const list = m ? (JSON.parse(m[0]) as unknown[]).filter((s): s is string => typeof s === "string")
         .map(s => s.trim().replace(/^["']|["'.]$/g, "")).filter(s => s.length >= 4 && s.length <= 70 && !/[#@<>]|https?:/i.test(s)) : [];
