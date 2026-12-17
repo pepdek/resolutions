@@ -2,11 +2,11 @@ import type { Pool } from "./api";
 import { fmt } from "./dates";
 import { drawTomb, INK, seedOf, TEAL } from "./Tomb";
 
-export const poolUrl = (slug: string) => `${location.origin}/p/${slug}`;
+export const poolUrl = (p: { slug: string; handle?: string | null }) => `${location.origin}/${p.handle ? p.handle : `p/${p.slug}`}`;
 
 export function headline(p: Pool, who: "you" | "them" | "me" = "me"): string {
   const doubters = p.bets - p.believers;
-  if (p.status === "dead") { const w = p.winners?.[0]; return w ? `${w.name} called it.` : "Nobody called it."; }
+  if (p.status === "dead") { const w = p.winners?.[0]; return w ? `${w.name ?? "Someone anonymous"} called it.` : "Nobody called it."; }
   if (p.status === "survived") return `Made it. ${doubters} ${doubters === 1 ? "friend was" : "friends were"} wrong.`;
   if (!p.bets) return who === "me" ? "Nobody has bet against me yet." : "No bets yet.";
   const by = p.median ?? p.earliest;
@@ -34,30 +34,32 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[
 }
 
 // 1080x1350 portrait card: hand-drawn stone on paper, drawn on canvas so it needs no server.
-export async function cardBlob(p: Pool): Promise<Blob> {
+export async function cardBlob(p: Pool, bet?: string | null): Promise<Blob> {
   await Promise.all([document.fonts.load('64px "Young Serif"'), document.fonts.load('700 22px Cinzel'), document.fonts.load('13px Cinzel')]).catch(() => undefined);
   const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
   const x = c.getContext("2d")!;
   x.fillStyle = "#f3efe6"; x.fillRect(0, 0, 1080, 1350);
   x.fillStyle = INK; x.textAlign = "center";
   x.font = '60px "Young Serif"';
-  const lines = wrap(x, headline(p), 920).slice(0, 3);
+  const head = bet !== undefined ? (bet ? `I bet ${p.name} quits ${fmt(bet)}.` : `I bet ${p.name} makes it.`) : headline(p);
+  const lines = wrap(x, head, 920).slice(0, 3);
   lines.forEach((l, i) => x.fillText(l, 540, 150 + i * 74));
   const dead = p.status === "dead";
   const e = dead
-    ? { title: p.resolution, dates: `${fmt(p.start)} – ${fmt(p.died_on)}`, footer: p.winners?.[0] ? `${p.winners[0].name} called it` : undefined, top: `${p.name.toUpperCase()}'S` }
+    ? { title: p.resolution, dates: `${fmt(p.start)} – ${fmt(p.died_on)}`, footer: p.winners?.[0] ? `${p.winners[0].name ?? "Someone"} called it` : undefined, top: `${p.name.toUpperCase()}'S` }
     : p.status === "survived"
       ? { title: "Nobody", dates: `${fmt(p.start)} – ${fmt(p.ends)}` }
-      : { title: p.resolution, dates: `${fmt(p.start)} – ?`, footer: "Pick the date", top: `${p.name.toUpperCase()}'S` };
+      : { title: p.resolution, dates: `${fmt(p.start)} – ${bet ? `${fmt(bet)}?` : "?"}`, footer: bet !== undefined ? "Pick your date" : "Pick the date", top: `${p.name.toUpperCase()}'S` };
   drawTomb(x, e, seedOf(p.slug), 165, 160 + lines.length * 74, 2.5);
   x.fillStyle = TEAL; x.font = '40px "Young Serif"';
-  x.fillText(`resolutionswithfriends.com/p/${p.slug}`.replace("resolutionswithfriends.com", location.host), 540, 1290);
+  x.fillText(poolUrl(p).replace(/^https?:\/\//, ""), 540, 1290);
   return new Promise(res => c.toBlob(b => res(b!), "image/png"));
 }
 
-export async function shareCard(p: Pool): Promise<"shared" | "copied" | "downloaded"> {
-  const url = poolUrl(p.slug); const text = shareText(p);
-  const blob = await cardBlob(p);
+export async function shareCard(p: Pool, bet?: string | null): Promise<"shared" | "copied" | "downloaded"> {
+  const url = poolUrl(p);
+  const text = bet !== undefined ? `${bet ? `I bet ${p.name} quits their resolution on ${fmt(bet)}` : `I bet ${p.name} sticks with their resolution`}: ${p.resolution}. Pick your date:` : shareText(p);
+  const blob = await cardBlob(p, bet);
   const file = new File([blob], `resolution-${p.slug}.png`, { type: "image/png" });
   try {
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: `${text} ${url}` }); return "shared"; }
@@ -69,7 +71,7 @@ export async function shareCard(p: Pool): Promise<"shared" | "copied" | "downloa
 }
 
 export async function shareLink(p: Pool): Promise<"shared" | "copied"> {
-  const url = poolUrl(p.slug); const text = shareText(p);
+  const url = poolUrl(p); const text = shareText(p);
   try {
     if (navigator.share) { await navigator.share({ text, url }); return "shared"; }
   } catch { return "shared"; }
@@ -92,7 +94,7 @@ export function reminderIcs(p: Pool): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const local = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
   const end = new Date(start.getTime() + 5 * 60000);
-  const url = poolUrl(p.slug);
+  const url = poolUrl(p);
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Resolutions With Friends//Pool//EN", "BEGIN:VEVENT",
     `UID:${p.slug}-daily@resolutionswithfriends.com`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`,

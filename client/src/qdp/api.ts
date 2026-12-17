@@ -1,7 +1,11 @@
 // Quit-Date Pool: thin client for the Supabase RPCs and the reveal function.
 const URL_ = "https://hlzfojfxtyvohpdozrqg.supabase.co";
 const KEY = "sb_publishable_rSVh8oson3bl0XG0gzoUvw_uVmWnO1A";
-export const BUY_URL = "https://buy.stripe.com/4gM28r5BDeAI6e8f049Zm0m";
+export const BUY = {
+  unmask: "https://buy.stripe.com/dRm28r6FH64c0TO6ty9Zm0p",
+  shield: "https://buy.stripe.com/5kQ6oHfcd64cauog489Zm0n",
+  handle: "https://buy.stripe.com/8x25kD7JL2S06e88BG9Zm0o",
+};
 export const QUITTERS_DAY = "2027-01-08";
 export const FINISH = "2027-02-15";
 
@@ -11,15 +15,17 @@ export type Pool = {
   streak: number; last: string | null; checked_today: boolean | null; days_alive: number;
   nudges: number; bets: number; believers: number; earliest: string | null; median: string | null;
   hist: { d: string; n: number }[]; is_owner: boolean; revealed: boolean;
-  guesses: { name: string; d: string | null }[] | null;
-  winners: { name: string; d?: string; off?: number }[] | null; last_at: string | null;
+  guesses: { name: string | null; anon: boolean; d: string | null }[];
+  days: { d: string; k: "checkin" | "shield" }[]; handle: string | null; shields: number; shields_left: number; anons: number;
+  winners: { name: string | null; d?: string; off?: number }[] | null; last_at: string | null;
 };
 
 export type Grave = { slug: string; name: string; resolution: string; start: string; died_on: string; days_alive: number; bets: number; closest: number | null };
-export type Wall = { dead: Grave[]; stats: { alive: number; dead: number; survived: number; bets: number } };
+export type Wall = { dead: Grave[]; stats: { alive: number; dead: number; survived: number; bets: number; died_today: number; today: string } };
 
 const ERRORS: Record<string, string> = {
   pool_closed: "Betting is closed on this one.",
+  email: "That email doesn't look right.",
   bad_date: "Pick a date between today and Feb 15.",
   not_owner: "That's not your pool.",
   not_started: "It starts Jan 1. Check-ins open then.",
@@ -35,7 +41,8 @@ async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   });
   const body: any = await r.json().catch(() => null);
   if (!r.ok) {
-    const code = Object.keys(ERRORS).find(k => String(body?.message ?? "").includes(k));
+    const msg = String(body?.message ?? "");
+    const code = msg.includes("email") || msg.includes("guesses_email_check") ? "email" : Object.keys(ERRORS).find(k => msg.includes(k));
     throw new Error(code ? ERRORS[code] : "Something broke on our end. Try again.");
   }
   return body as T;
@@ -48,18 +55,19 @@ export const api = {
     rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow, p_on_wall: onWall }),
   wall: () => rpc<Wall>("wall_feed", {}),
   get: (slug: string, token?: string | null) => rpc<Pool | null>("get_pool", { p_slug: slug, p_token: token ?? null }),
-  bet: (slug: string, name: string, quitOn: string | null) =>
-    rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn }),
+  bet: (slug: string, name: string, quitOn: string | null, anon: boolean, email: string) =>
+    rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn, p_anon: anon, p_email: email || null }),
+  handleAvailable: (h: string) => rpc<boolean>("handle_available", { p_handle: h }),
   checkIn: (slug: string, token: string) => rpc<Pool>("check_in", { p_slug: slug, p_token: token }),
   quit: (slug: string, token: string) => rpc<Pool>("quit_pool", { p_slug: slug, p_token: token }),
   nudge: (slug: string) => rpc<Pool>("nudge", { p_slug: slug, p_device: device() }),
-  async reveal(slug: string, token: string): Promise<{ revealed?: boolean; error?: string }> {
-    const r = await fetch(`${URL_}/functions/v1/reveal`, {
+  async redeem(slug: string, token: string): Promise<{ ok?: boolean; results?: Record<string, string[]>; error?: string }> {
+    const r = await fetch(`${URL_}/functions/v1/redeem`, {
       method: "POST",
       headers: { apikey: KEY, "Content-Type": "application/json" },
       body: JSON.stringify({ slug, token }),
     });
-    return (await r.json().catch(() => ({ error: "network" }))) as { revealed?: boolean; error?: string };
+    return (await r.json().catch(() => ({ error: "network" }))) as { ok?: boolean; results?: Record<string, string[]>; error?: string };
   },
 };
 

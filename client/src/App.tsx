@@ -38,6 +38,7 @@ export default function App() {
     <Route path="/agent" component={Agent} />
     <Route path="/privacy" component={Privacy} />
     <Route path="/terms" component={Terms} />
+    <Route path="/:slug" component={PoolPage} />
     <Route component={NotFound} />
   </Switch>;
 }
