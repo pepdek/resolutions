@@ -66,7 +66,10 @@ export async function suggest(url: URL, ai?: AI): Promise<Response> {
       const arr: unknown[] = Array.isArray(raw) ? raw : (() => { const m = String(raw ?? "").match(/\[[\s\S]*\]/); return m ? JSON.parse(m[0]) as unknown[] : []; })();
       const list = arr.length ? arr.filter((s): s is string => typeof s === "string")
         .map(s => s.trim().replace(/^["']|["'.]$/g, "")).filter(s => s.length >= 4 && s.length <= 70 && !/[#@<>]|https?:/i.test(s)) : [];
-      if (list.length >= 2) return Response.json({ ideas: list.slice(0, 3), source: "ai" }, { headers });
+      const nice = list.map(t => t.charAt(0).toUpperCase() + t.slice(1).replace(/\btwitter\b/gi, "X")).filter((t, i, a) => a.indexOf(t) === i);
+      // Unhinged keeps one hand-written line in the mix so the set always has a real laugh in it.
+      const ideas = tone === "unhinged" ? [...nice.slice(0, 2), ...pick(FALLBACK[cat].unhinged.filter(f => !nice.includes(f)), 1)].sort(() => Math.random() - 0.5) : nice.slice(0, 3);
+      if (nice.length >= 2) return Response.json({ ideas, source: "ai" }, { headers });
       if (url.searchParams.has("debug")) return Response.json({ raw: out });
     } catch (e) { if (url.searchParams.has("debug")) return Response.json({ error: String(e) }); }
   } else if (url.searchParams.has("debug")) return Response.json({ error: "no AI binding" });
