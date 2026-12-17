@@ -46,13 +46,14 @@ export async function suggest(url: URL, ai?: AI): Promise<Response> {
   const headers = { "Cache-Control": "no-store" };
   if (ai) {
     try {
+      const examples = FALLBACK[cat][tone].slice(0, 4).map(e => `- ${e}`).join("\n");
       const style = tone === "unhinged"
-        ? "Unhinged: specific, funny, a little self-roasting, the kind of thing people screenshot. Still something a real person could actually do."
-        : "Basic: normal, clear, doable resolutions most people would make.";
+        ? "Unhinged: oddly specific, funny, self-roasting, the kind of line people screenshot and send to a group chat. Use a concrete detail (a time, an app, a number, a place). Still something a real person could actually do."
+        : "Basic: normal, clear, doable, with one concrete detail (a number, a day, a time).";
       const input = {
         messages: [
-          { role: "system", content: "You write New Year's resolutions for a social app. Reply with only a JSON array of 3 strings. Each is under 55 characters, starts with a verb or 'No'/'Stop'/'Never', has no emoji, no hashtags and no quotes around it. Never mention weight loss, dieting, calories, body size, alcohol or drugs, self-harm, sex, crime, or insulting other people." },
-          { role: "user", content: `Topic: ${CATS[cat]}. Style: ${style} Make each one different. Seed ${Math.floor(Math.random() * 1e6)}.` },
+          { role: "system", content: "You write New Year's resolutions for a social app where friends bet on the day you quit. Reply with only a JSON array of 3 strings. Each is 4 to 9 words, under 55 characters, plain English, sentence case, no emoji, no hashtags. Never mention weight loss, dieting, calories, body size, alcohol or drugs, self-harm, sex, crime, or insulting other people. Never repeat the examples." },
+          { role: "user", content: `Topic: ${CATS[cat]}.\nStyle: ${style}\nThe tone of these, but different ideas:\n${examples}\nNumber ${Math.floor(Math.random() * 1e6)}.` },
         ],
         max_tokens: 160, temperature: 0.9,
       };
