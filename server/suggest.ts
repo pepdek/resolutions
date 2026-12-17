@@ -58,7 +58,8 @@ export async function suggest(url: URL, ai?: AI): Promise<Response> {
       const list = m ? (JSON.parse(m[0]) as unknown[]).filter((s): s is string => typeof s === "string")
         .map(s => s.trim().replace(/^["']|["'.]$/g, "")).filter(s => s.length >= 4 && s.length <= 70 && !/[#@<>]|https?:/i.test(s)) : [];
       if (list.length >= 2) return Response.json({ ideas: list.slice(0, 3), source: "ai" }, { headers });
-    } catch { /* fall through to the hand-written list */ }
-  }
+      if (url.searchParams.has("debug")) return Response.json({ raw: out });
+    } catch (e) { if (url.searchParams.has("debug")) return Response.json({ error: String(e) }); }
+  } else if (url.searchParams.has("debug")) return Response.json({ error: "no AI binding" });
   return Response.json({ ideas: pick(FALLBACK[cat][tone], 3), source: "list" }, { headers });
 }
