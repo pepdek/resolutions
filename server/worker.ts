@@ -6,7 +6,7 @@ import { appRouter } from "./routers";
 import { previewImage, renderSharePage } from "./shareMeta";
 
 const APEX = "resolutionswithfriends.com";
-const REDIRECT_HOSTS = new Set([`www.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
+const REDIRECT_HOSTS = new Set([`www.${APEX}`, `pool.${APEX}`, "resolutionwithfriends.com", "www.resolutionwithfriends.com"]);
 
 export default {
   async fetch(request, env) {
