@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { api, cleanX, store, tokenKey } from "./api";
 import { Calendar, Face, type Bet } from "./Calendar";
 import { Button, Shell } from "./Shell";
+import { nw } from "./text";
 
 // The 30 resolutions people make every year, plus a few they shouldn't need to.
 const TOP: Record<string, string[]> = {
@@ -88,7 +89,7 @@ export default function Start() {
       <div className="q-start">
         <form className="q-form" onSubmit={submit}>
           <h1 className="q-h1 med">What's your resolution?</h1>
-          <p className="q-dim q-mt0">Your friends will pick the day they think you quit it.</p>
+          <p className="q-dim q-mt0">{nw("Pick something you'll actually have to fight for. Your friends will pick the day you lose.")}</p>
 
           <div className="q-picks">
             <div className="q-tabs" role="tablist" aria-label="Popular resolutions">
@@ -123,7 +124,7 @@ export default function Start() {
             </div>
           )}
           <label className="q-check"><input type="checkbox" checked={onWall} onChange={e => setOnWall(e.target.checked)} />
-            If it dies, put it on the public wall</label>
+            Show it on the public leaderboard</label>
           {err && <p className="q-err">{err}</p>}
           <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create my pool and get the link"}</Button>
           <p className="q-fine">Free. No account. Takes about 20 seconds.</p>
@@ -139,7 +140,7 @@ export default function Start() {
             <p className="q-preview-res">{res.trim() || "Your resolution"}</p>
             <p className="q-preview-q">When will {name.trim() || "you"} quit?</p>
             <Calendar start={PREVIEW_START} ends="2027-02-15" today={PREVIEW_START} bets={PLACEHOLDER} />
-            <p className="q-fine">Your friends' picks land here, with their faces.</p>
+            <p className="q-fine">{nw("Your friends' picks land here, with their faces.")}</p>
           </div>
         </aside>
       </div>

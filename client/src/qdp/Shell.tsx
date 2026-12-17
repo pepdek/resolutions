@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link } from "wouter";
+import { nw } from "./text";
 import "@fontsource/young-serif/latin-400.css";
 import "@fontsource/cinzel/latin-400.css";
 import "@fontsource/cinzel/latin-700.css";
@@ -21,7 +22,7 @@ export function Shell({ children, title, cta = true }: { children: ReactNode; ti
       </div>
       <div className="q-page">{children}</div>
       <div className="q-foot">
-        <p className="q-foot-line">The gravedigger is already digging. Don't give him the satisfaction.</p>
+        <p className="q-foot-line">{nw("Your friends think you'll quit. Make it awkward for them.")}</p>
         <p>Made in Tacoma by Pep. Bets are for bragging rights. No money changes hands between friends.</p>
         <p><Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link></p>
       </div>
@@ -29,13 +30,13 @@ export function Shell({ children, title, cta = true }: { children: ReactNode; ti
   );
 }
 
-// Small hand-drawn headstone used as the logo.
+// Small calendar page with one circled date, used as the logo.
 function Mark() {
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" className="q-mark-ico">
-      <path d="M5.2 21.3 L5 9.6 C5.3 3.4 18.6 3.2 18.9 9.8 L19.1 21.1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      <path d="M2.5 21.4 Q12 20.6 21.6 21.5" fill="none" stroke="#13756d" strokeWidth="2" strokeLinecap="round" />
-      <path d="M9.4 11.2 h5.3 M12 8.6 v6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      <rect x="3" y="4.5" width="18" height="16" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      <path d="M3 9h18M8 2.5v4M16 2.5v4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="15.5" cy="15" r="2.6" fill="#13756d" />
     </svg>
   );
 }

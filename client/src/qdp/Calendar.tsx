@@ -41,13 +41,13 @@ export function Calendar({ start, ends, today, bets, days = [], diedOn, selected
         const pickable = !!onSelect && !diedOn && d > today;
         const cls = ["q-cal-day", k === "checkin" && "ok", k === "shield" && "shield", past && "miss", dead && "dead",
           d === today && "today", d === selected && "sel", d === QUITTERS_DAY && "qday", pickable && "pick", d === mine && "mine"].filter(Boolean).join(" ");
-        const label = `${fmt(d)}${d === QUITTERS_DAY ? ", Quitter's Day" : ""}${k === "checkin" ? ", checked in" : k === "shield" ? ", shield used" : ""}${dead ? ", died" : ""}${list.length ? `, ${list.length} ${list.length === 1 ? "bet" : "bets"}` : ""}`;
+        const label = `${fmt(d)}${d === QUITTERS_DAY ? ", Quitter's Day" : ""}${k === "checkin" ? ", checked in" : k === "shield" ? ", shield used" : ""}${dead ? ", quit" : ""}${list.length ? `, ${list.length} ${list.length === 1 ? "bet" : "bets"}` : ""}`;
         const body = (
           <>
             <span className="q-cal-n">{Number(d.slice(8))}{d.slice(5, 7) === "02" && d.endsWith("-01") ? <small> Feb</small> : d === start ? <small> {fmt(d).slice(0, 3)}</small> : null}</span>
             {k === "checkin" && <span className="q-cal-tick" aria-hidden="true" />}
             {k === "shield" && <span className="q-cal-shield" aria-hidden="true" />}
-            {dead && <svg className="q-cal-tomb" viewBox="0 0 20 22" aria-hidden="true"><path d="M3 21 L3 9 C3 1.5 17 1.5 17 9 L17 21 Z" fill="#d9d4c7" stroke="#1d1b18" strokeWidth="1.6" /><path d="M7.5 10h5M10 7.5v6" stroke="#1d1b18" strokeWidth="1.3" /></svg>}
+            {dead && <span className="q-cal-quit" aria-hidden="true">Quit</span>}
             {list.length > 0 && (
               <span className="q-cal-chips" aria-hidden="true">
                 {list.slice(0, 3).map((b, j) => <Face key={j} name={b.name} x={b.x} />)}

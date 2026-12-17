@@ -22,9 +22,9 @@ function words(p: Pool) {
   const doubters = p.bets - p.believers;
   if (p.status === "dead") {
     const w = p.winners?.[0]?.name;
-    return { title: `Here lies ${p.name}'s resolution: ${p.resolution}`, odds: `Died ${fmt(p.died_on)}.${w ? ` ${w} called it.` : ""}`, cta: "Start your own pool" };
+    return { title: `${p.name} quit: ${p.resolution}`, odds: `Quit ${fmt(p.died_on)}.${w ? ` ${w} saw it coming.` : ""}`, cta: "Start your own pool" };
   }
-  if (p.status === "survived") return { title: `${p.name} made it: ${p.resolution}`, odds: `${doubters} friends were wrong.`, cta: "Start your own pool" };
+  if (p.status === "survived") return { title: `${p.name} made it: ${p.resolution}`, odds: `${doubters} friends bet against it. All wrong.`, cta: "Start your own pool" };
   const by = p.median ?? p.earliest;
   const odds = p.bets && doubters && by ? `${doubters} ${doubters === 1 ? "friend bets" : "friends bet"} ${p.name} quits by ${fmt(by)}.` : "No picks yet. Be the first.";
   return { title: `${p.name}: ${p.resolution}. When will ${p.name} quit?`, odds, cta: "Pick the day. It's free." };

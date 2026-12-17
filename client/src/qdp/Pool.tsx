@@ -3,10 +3,9 @@ import { Link, useParams } from "wouter";
 import { api, betKey, BUY, cleanX, FINISH, store, tokenKey, type Pool as P } from "./api";
 import { Calendar, DayList, Face } from "./Calendar";
 import { addDays, diff, fmt } from "./dates";
-import { Grave, graveStage } from "./Grave";
 import { copy, downloadIcs, headline, poolUrl, shareCard, shareLink } from "./share";
 import { Button, Shell } from "./Shell";
-import { seedOf, Tomb } from "./Tomb";
+import { nw } from "./text";
 
 export default function Pool() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -63,6 +62,14 @@ function useNote(): [string, (s: string) => void] {
   return [m, show];
 }
 
+const CHECKIN_LINES = [
+  "Checked in. Somebody just lost a little hope.",
+  "Day logged. Your doubters are getting nervous.",
+  "Another day they were wrong.",
+  "Checked in. Champions don't take days off. Neither did you.",
+  "Logged. Somewhere a friend just changed their bet.",
+];
+const busiestName = (p: P) => { const d = busiest(p); return d ? p.guesses.find(g => g.d === d && g.name)?.name ?? null : null; };
 const busiest = (p: P) => p.hist.reduce<{ d: string; n: number } | null>((a, h) => (!a || h.n > a.n ? h : a), null)?.d ?? null;
 
 function Board({ p, selected, onSelect, mine, you }: { p: P; selected: string | null; onSelect: (d: string) => void; mine?: string | null; you?: boolean }) {
@@ -91,7 +98,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
 
   async function checkIn() {
     setBusy(true);
-    try { setPool(await api.checkIn(p.slug, token)); show("Checked in. Somebody just lost a little hope."); }
+    try { setPool(await api.checkIn(p.slug, token)); show(CHECKIN_LINES[Math.floor(Math.random() * CHECKIN_LINES.length)]); }
     catch (e) { show((e as Error).message); }
     setBusy(false);
   }
@@ -130,7 +137,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
     <div className="q-pool">
       {isNew && (
         <div className="q-new">
-          <p><b>Your pool is open.</b> Send the link to the friends (and followers) most likely to bet against you.</p>
+          <p><b>It's official.</b> {nw("Send the link to the friends (and followers) most likely to bet against you.")}</p>
           <div className="q-row">
             <Button onClick={() => shareLink(p).then(r => r === "copied" && show("Link copied."))}>Share link</Button>
             <a className="q-btn q-plain" href={`sms:?&body=${encodeURIComponent(`My private Resolutions With Friends link (check in here): ${privateLink}`)}`}>Text myself my private link</a>
@@ -143,12 +150,11 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
 
       <div className="q-today">
         {!started ? (
-          <p className="q-big">Starts {fmt(p.start)}. Friends can pick dates now.</p>
+          <p className="q-big">{nw(`Starts ${fmt(p.start)}. Your friends are already picking dates.`)}</p>
         ) : (
           <>
             <p className="q-day">Day {day}<span>{p.streak}-day streak{p.shields_left > 0 ? ` · ${p.shields_left} ${p.shields_left === 1 ? "shield" : "shields"} ready` : ""}</span></p>
-            <Grave stage={graveStage(p)} className="q-grave" />
-            {missedYesterday && <p className="q-warn">You missed yesterday. Miss today and it's over{p.shields_left > 0 ? " (your shield will cover one day)" : ""}.</p>}
+            {missedYesterday && <p className="q-warn">{nw(`You missed yesterday. Somewhere, ${busiestName(p) ?? "a friend"} is smiling. Miss today and it's over${p.shields_left > 0 ? " (your shield covers one day)" : ""}.`)}</p>}
             {p.checked_today
               ? <p className="q-big done">Checked in for today.</p>
               : <Button onClick={checkIn} disabled={busy}>{busy ? "Saving…" : "Check in for today"}</Button>}
@@ -250,7 +256,6 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
       <Who p={p} />
       <h1 className="q-h1 res">{p.resolution}</h1>
       <p className="q-dim">{started ? `Day ${diff(p.today, p.start) + 1}. ${p.checked_today ? "Checked in today." : "Hasn't checked in today."}` : `Starts ${fmt(p.start)}.`}</p>
-      {started && graveStage(p) > 0 && <Grave stage={graveStage(p)} className="q-grave" />}
 
       {editing ? (
         <form className="q-form q-bet" onSubmit={bet}>
@@ -278,7 +283,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
         <>
           <div className="q-mybet">
             <p className="q-big">Your bet: {mine?.d ? fmt(mine.d) : `${p.name} makes it to ${fmt(FINISH)}`}.</p>
-            <p className="q-dim">Now get your friends in on it.</p>
+            <p className="q-dim">{nw("Now get the rest of the group chat on the record.")}</p>
             <div className="q-row">
               <Button onClick={() => shareCard(p, mine?.d ?? null).then(r => r === "downloaded" && show("Image saved, caption copied."))}>Share my bet</Button>
               <Button kind="plain" onClick={nudge}>Nudge {p.name}</Button>
@@ -291,7 +296,7 @@ function Friend({ p, setPool }: { p: P; setPool: (p: P) => void }) {
       {note && <p className="q-note" role="status">{note}</p>}
 
       <div className="q-yours">
-        <p><b>Got a resolution of your own?</b> Let your friends pick your date.</p>
+        <p><b>Your turn.</b> {nw("You just bet against a friend. Let them return the favor.")}</p>
         <Link href="/start" className="q-btn q-plain">Start your pool</Link>
       </div>
     </div>
@@ -306,12 +311,14 @@ function Dead({ p }: { p: P }) {
   return (
     <div className="q-pool">
       <div className="center">
-        <Tomb e={{ title: p.resolution, dates: `${fmt(p.start)} – ${fmt(p.died_on)}`, footer: w ? `${wn(w)} called it` : undefined, top: `${p.name.toUpperCase()}'S` }} seed={seedOf(p.slug)} className="q-tomb-svg big" />
-        <p className="q-big">Lasted {p.days_alive} {p.days_alive === 1 ? "day" : "days"}. {p.bets} {p.bets === 1 ? "bet" : "bets"}.</p>
-        {w && <p className="q-dim">{p.winners!.map(wn).join(" and ")} {w.off === 0 ? "picked the exact day." : `${p.winners!.length > 1 ? "were" : "was"} closest, ${w.off} ${w.off === 1 ? "day" : "days"} off.`}</p>}
+        <Who p={p} />
+        <p className="q-kicker">Quit on {fmt(p.died_on)}</p>
+        <h1 className="q-h1 res">{nw(p.resolution)}</h1>
+        <p className="q-big">{nw(`${p.name} lasted ${p.days_alive} ${p.days_alive === 1 ? "day" : "days"}. ${w ? `${wn(w)} saw it coming.` : "Nobody saw it coming. Not even close."}`)}</p>
+        {w && <p className="q-dim">{p.winners!.map(wn).join(" and ")} {w.off === 0 ? "picked the exact day. Cold." : `${p.winners!.length > 1 ? "were" : "was"} closest, ${w.off} ${w.off === 1 ? "day" : "days"} off.`}</p>}
         <div className="q-row center">
           <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>
-          <Link href="/start" className="q-btn q-plain">{p.is_owner ? "Start a new one" : "Start your pool"}</Link>
+          <Link href="/start" className="q-btn q-plain">{p.is_owner ? "Run it back" : "Start your pool"}</Link>
         </div>
         {note && <p className="q-note" role="status">{note}</p>}
       </div>
@@ -327,8 +334,10 @@ function Survived({ p }: { p: P }) {
   return (
     <div className="q-pool">
       <div className="center">
-        <Tomb e={{ title: "Nobody", dates: `${fmt(p.start)} – ${fmt(p.ends)}`, footer: `${wrong} ${wrong === 1 ? "friend was" : "friends were"} wrong` }} seed={seedOf(p.slug)} className="q-tomb-svg big" />
-        <p className="q-big">{p.name} made it to {fmt(p.ends)}: {p.resolution}.</p>
+        <Who p={p} />
+        <p className="q-kicker">Made it to {fmt(p.ends)}</p>
+        <h1 className="q-h1 res">{nw(p.resolution)}</h1>
+        <p className="q-big">{nw(`${wrong} ${wrong === 1 ? "friend" : "friends"} bet against ${p.name}. All of them were wrong.`)}</p>
         {!!p.winners?.length && <p className="q-dim">Believed the whole time: {p.winners.map(x => x.name ?? "someone anonymous").join(", ")}.</p>}
         <div className="q-row center">
           <Button onClick={() => shareCard(p).then(r => r === "downloaded" && show("Image saved."))}>Share image</Button>

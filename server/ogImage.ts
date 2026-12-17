@@ -23,6 +23,20 @@ export const drawable = (...texts: string[]) => texts.every(t => [...t].every(ch
 const width = (text: string, face: Face) => [...text].reduce((n, ch) => n + (glyphs(face)[ch]?.[0] ?? 0), 0);
 
 function wrap(text: string, face: Face, max: number) {
+  const lines = wrapRaw(text, face, max);
+  // Never leave one word alone on the last line.
+  const n = lines.length;
+  if (n > 1 && !lines[n - 1].includes(" ")) {
+    const prev = lines[n - 2].split(" ");
+    if (prev.length > 2) {
+      const moved = `${prev[prev.length - 1]} ${lines[n - 1]}`;
+      if (width(moved, face) <= max) { prev.pop(); lines[n - 2] = prev.join(" "); lines[n - 1] = moved; }
+    }
+  }
+  return lines;
+}
+
+function wrapRaw(text: string, face: Face, max: number) {
   const lines: string[] = [];
   for (const word of text.split(/\s+/)) {
     const next = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
@@ -179,7 +193,7 @@ export function paintPool(c: PoolCard) {
     box(px, x, yy, cw, ch, (d === c.diedOn ? INK : MUTED) * 16 + (d === c.diedOn ? 15 : 5));
     const label = d.slice(8) === "01" ? `${Number(d.slice(8))} ${d.slice(5, 7) === "01" ? "Jan" : d.slice(5, 7) === "02" ? "Feb" : "Dec"}` : String(Number(d.slice(8)));
     text(px, label, "micro", x + 5, yy + 15, INK);
-    if (d === c.diedOn) text(px, "RIP", "micro", x + cw - 30, yy + 15, INK);
+    if (d === c.diedOn) text(px, "QUIT", "micro", x + cw - 36, yy + 15, INK);
     const list = byDay.get(d) ?? [];
     const r = Math.min(11, Math.floor(ch / 4));
     list.slice(0, 2).forEach((b, j) => {

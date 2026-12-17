@@ -1,6 +1,7 @@
 import type { Pool } from "./api";
 import { addDays, fmt } from "./dates";
 import { INK, TEAL } from "./Tomb";
+import { balancedLines } from "./text";
 
 export const poolUrl = (p: { slug: string; handle?: string | null }) => `${location.origin}/${p.handle ? p.handle : `p/${p.slug}`}`;
 
@@ -18,19 +19,13 @@ export function headline(p: Pool, who: "you" | "them" | "me" = "me"): string {
 }
 
 export function shareText(p: Pool): string {
-  if (p.status === "dead") return `RIP my resolution: ${p.resolution}. ${headline(p)}`;
+  if (p.status === "dead") return `I quit "${p.resolution}". ${headline(p)} Go ahead, laugh.`;
   if (p.status === "survived") return `${p.resolution}: done. ${headline(p)}`;
   return `My resolution: ${p.resolution}. ${headline(p)} Pick the day you think I quit:`;
 }
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const words = text.split(/\s+/); const lines: string[] = []; let line = "";
-  for (const w of words) {
-    const t = line ? `${line} ${w}` : w;
-    if (ctx.measureText(t).width > max && line) { lines.push(line); line = w; } else line = t;
-  }
-  if (line) lines.push(line);
-  return lines;
+  return balancedLines(text.split(/\s+/), t => ctx.measureText(t).width <= max);
 }
 
 // 1080x1350 portrait card: who, what, the odds, and the calendar of friends' picks.
@@ -56,7 +51,7 @@ function drawCal(x: CanvasRenderingContext2D, p: Pool, X: number, Y: number, Wd:
     x.fillStyle = INK; x.textAlign = "left"; x.font = '700 20px "Figtree", sans-serif';
     const n = Number(d.slice(8));
     x.fillText(n === 1 ? `1 ${d.slice(5, 7) === "02" ? "Feb" : d.slice(5, 7) === "01" ? "Jan" : "Dec"}` : String(n), cx + 7, cy + 24);
-    if (d === p.died_on) { x.textAlign = "right"; x.fillText("RIP", cx + cw - 7, cy + 24); }
+    if (d === p.died_on) { x.textAlign = "right"; x.fillText("QUIT", cx + cw - 7, cy + 24); }
     const list = by.get(d) ?? [];
     const r = Math.min(15, ch / 4.5);
     list.slice(0, 2).forEach((g, j) => {

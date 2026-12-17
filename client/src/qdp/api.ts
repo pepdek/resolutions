@@ -59,6 +59,7 @@ export const api = {
   create: (name: string, resolution: string, startNow: boolean, onWall: boolean, x: string) =>
     rpc<{ slug: string; token: string }>("create_pool", { p_name: name, p_resolution: resolution, p_tz: tz(), p_start_now: startNow, p_on_wall: onWall, p_x: cleanX(x) }),
   wall: () => rpc<Wall>("wall_feed", {}),
+  leaderboard: () => rpc<import("./Landing").Row[]>("leaderboard", {}),
   get: (slug: string, token?: string | null) => rpc<Pool | null>("get_pool", { p_slug: slug, p_token: token ?? null }),
   bet: (slug: string, name: string, quitOn: string | null, anon: boolean, email: string, x: string) =>
     rpc<Pool>("place_bet", { p_slug: slug, p_device: device(), p_name: name, p_quit_on: quitOn, p_anon: anon, p_email: email || null, p_x: anon ? null : cleanX(x) }),
