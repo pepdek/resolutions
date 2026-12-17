@@ -146,7 +146,7 @@ function Owner({ p, token, setPool, isNew }: { p: P; token: string; setPool: (p:
           </>
         ) : (
           <>
-            <div className="q-streak"><span className="q-streak-n">{p.streak}</span><span>day streak 🔥<br /><span className="q-dim">{p.days_alive} days alive total</span></span></div>
+            <div className="q-streak"><span className="q-streak-n">{p.streak}</span><span>day streak 🔥<br /><span className="q-dim">{p.days_alive} {p.days_alive === 1 ? "day" : "days"} alive total</span></span></div>
             {warning && <p className="q-warn">{warning}</p>}
             {p.checked_today
               ? <p className="q-big-line">Alive today. Come back tomorrow.</p>
