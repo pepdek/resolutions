@@ -56,13 +56,14 @@ export async function suggest(url: URL, ai?: AI): Promise<Response> {
         ],
         max_tokens: 160, temperature: 0.9,
       };
-      let out: { response?: string } = {}, lastErr: unknown = null;
+      let out: { response?: unknown } = {}, lastErr: unknown = null;
       for (const model of MODELS) {
-        try { out = await ai.run(model, input) as { response?: string }; lastErr = null; break; } catch (e) { lastErr = e; }
+        try { out = await ai.run(model, input) as { response?: unknown }; lastErr = null; break; } catch (e) { lastErr = e; }
       }
       if (lastErr) throw lastErr;
-      const m = (out.response ?? "").match(/\[[\s\S]*\]/);
-      const list = m ? (JSON.parse(m[0]) as unknown[]).filter((s): s is string => typeof s === "string")
+      const raw = out.response;
+      const arr: unknown[] = Array.isArray(raw) ? raw : (() => { const m = String(raw ?? "").match(/\[[\s\S]*\]/); return m ? JSON.parse(m[0]) as unknown[] : []; })();
+      const list = arr.length ? arr.filter((s): s is string => typeof s === "string")
         .map(s => s.trim().replace(/^["']|["'.]$/g, "")).filter(s => s.length >= 4 && s.length <= 70 && !/[#@<>]|https?:/i.test(s)) : [];
       if (list.length >= 2) return Response.json({ ideas: list.slice(0, 3), source: "ai" }, { headers });
       if (url.searchParams.has("debug")) return Response.json({ raw: out });
